@@ -1,3 +1,4 @@
+import "package:myttmi/core/ui/effects.dart";
 import "package:myttmi/core/helpers/search_text.dart";
 import "package:myttmi/core/ui/motion.dart";
 import "dart:async";
@@ -220,11 +221,10 @@ class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
                 // Como la web: las pestañas aparecen solo cuando hay más de una
                 // (Llaves recién cuando existe la llave; antes salía con candado).
                 if (_hasBracket)
-                  _Segmented(
-                    items: [
-                      (label: "Grupos", selected: _mode == _ViewMode.groups, locked: false, onTap: () => _setMode(_ViewMode.groups)),
-                      (label: "Llaves", selected: _mode == _ViewMode.bracket, locked: false, onTap: () => _setMode(_ViewMode.bracket)),
-                    ],
+                  SlidingSegmented(
+                    labels: const ["Grupos", "Llaves"],
+                    selected: _mode == _ViewMode.bracket ? 1 : 0,
+                    onTap: (i) => _setMode(i == 1 ? _ViewMode.bracket : _ViewMode.groups),
                   ),
                 // Una sola línea de filtros: categoría a la izquierda y, en la
                 // lista de partidos, el estado a la derecha (antes eran dos
@@ -638,15 +638,17 @@ class _GroupsByCategoryState extends State<_GroupsByCategory> {
               if (shown.isEmpty) continue;
               if (multiCat) items.add(() => _CategoryTitle(cat.$1));
               for (final g in shown) {
+                final card = GroupCard(
+                  group: g,
+                  myUserId: myUserId,
+                  isMyGroup: myUserId != null && g.members.any((m) => m.idUser == myUserId),
+                  qualifiers: cat.$2.qualifiersPerGroup,
+                  hasSilver: cat.$2.hasSilver,
+                );
                 items.add(() => Padding(
                       padding: const EdgeInsets.only(bottom: 12),
-                      child: GroupCard(
-                        group: g,
-                        myUserId: myUserId,
-                        isMyGroup: myUserId != null && g.members.any((m) => m.idUser == myUserId),
-                        qualifiers: cat.$2.qualifiersPerGroup,
-                        hasSilver: cat.$2.hasSilver,
-                      ),
+                      // Al saltar a un grupo desde los chips, la tarjeta destella.
+                      child: _only == g.idGroup ? FlashOnMount(key: ValueKey("flash-${g.idGroup}"), child: card) : card,
                     ));
               }
             }

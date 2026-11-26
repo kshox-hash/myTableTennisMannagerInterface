@@ -1,7 +1,7 @@
+import "package:myttmi/core/ui/effects.dart";
 import "package:myttmi/core/ui/panel_style.dart";
 import "package:myttmi/core/clubs/club_crests.dart";
 import "package:myttmi/core/ui/player_actions.dart";
-import "package:myttmi/core/ui/user_avatar.dart";
 import "package:flutter/material.dart";
 import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/constants/app_typography.dart";
@@ -165,7 +165,7 @@ class GroupCard extends StatelessWidget {
           height: 24,
           alignment: Alignment.center,
           decoration: BoxDecoration(color: AppColors.scorifySurface3, borderRadius: BorderRadius.circular(6)),
-          child: Text("$v", style: _numStrong.copyWith(fontSize: 12)),
+          child: ScoreBump("$v", style: _numStrong.copyWith(fontSize: 12)),
         );
     return Container(
       decoration: BoxDecoration(
@@ -175,7 +175,7 @@ class GroupCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(13, 10, 16, 12),
       child: Column(children: [
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Container(width: 6, height: 6, decoration: BoxDecoration(color: AppColors.scorifyNegative, shape: BoxShape.circle)),
+          LiveDot(color: AppColors.scorifyNegative, size: 6),
           const SizedBox(width: 6),
           Text("EN VIVO${open != null ? " · SET ${s1 + s2 + 1}" : ""}",
               style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: AppColors.scorifyNegative)),
@@ -188,7 +188,7 @@ class GroupCard extends StatelessWidget {
           SizedBox(
             width: 52,
             child: open != null
-                ? Text("${open.$1} - ${open.$2}", textAlign: TextAlign.center, style: TextStyle(fontFamily: AppTypography.display, fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.scorifyInk))
+                ? ScoreBump("${open.$1} - ${open.$2}", textAlign: TextAlign.center, style: TextStyle(fontFamily: AppTypography.display, fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.scorifyInk))
                 : Text("sets", textAlign: TextAlign.center, style: _numMuted),
           ),
           box(s2),
@@ -274,8 +274,8 @@ class GroupCard extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                         color: zone != null ? const Color(0xFF16210A) : AppColors.scorifyTextMuted)),
               ),
-              UserAvatar(userId: m.idUser, size: 26, name: m.displayName),
-              const SizedBox(width: 10),
+              // Sin avatar con la inicial (pedido): basta el escudo del club, abajo.
+              const SizedBox(width: 6),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

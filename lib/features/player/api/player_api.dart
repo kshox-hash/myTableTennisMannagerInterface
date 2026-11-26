@@ -1,3 +1,4 @@
+import "package:myttmi/features/stats/models/performance_model.dart";
 import "dart:convert";
 import "package:myttmi/core/api/api_http.dart";
 import "package:myttmi/core/constants/app_config.dart";
@@ -57,6 +58,13 @@ class PlayerApi {
   Future<List<LiveSummary>> getLiveSummary() async {
     final data = await _get(Endpoints.playerLiveSummary) as List;
     return data.map((e) => LiveSummary.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  /// "Mi juego › Rendimiento": sets a 10-10, aplastantes, set decisivo,
+  /// eliminaciones y la comparación de los últimos campeonatos.
+  Future<PlayerPerformance> getPerformance() async {
+    final data = await _get(Endpoints.playerPerformance) as Map<String, dynamic>;
+    return PlayerPerformance.fromJson(data);
   }
 
   Future<List<PlayerEnrollment>> getMyEnrollments() async {

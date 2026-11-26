@@ -1,3 +1,4 @@
+import "package:myttmi/core/ui/effects.dart";
 import "package:flutter/material.dart";
 import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/constants/app_typography.dart";
@@ -57,10 +58,14 @@ class WebTopBar extends StatelessWidget {
               ValueListenableBuilder<int>(
                 valueListenable: NotificationPopups.unread,
                 builder: (context, unread, _) => Stack(clipBehavior: Clip.none, children: [
-                  _BarIcon(
-                    icon: unread > 0 ? Icons.notifications_rounded : Icons.notifications_none_rounded,
-                    label: unread > 0 ? "Notificaciones ($unread sin leer)" : "Notificaciones",
-                    onTap: onNotifications,
+                  // Se sacude una vez cuando llega una notificación nueva.
+                  ShakeOnIncrease(
+                    count: unread,
+                    child: _BarIcon(
+                      icon: unread > 0 ? Icons.notifications_rounded : Icons.notifications_none_rounded,
+                      label: unread > 0 ? "Notificaciones ($unread sin leer)" : "Notificaciones",
+                      onTap: onNotifications,
+                    ),
                   ),
                   if (unread > 0)
                     Positioned(

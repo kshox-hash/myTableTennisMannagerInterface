@@ -1,5 +1,5 @@
+import "package:myttmi/core/ui/effects.dart";
 import "package:myttmi/core/ui/top_header.dart";
-import "package:myttmi/core/ui/motion.dart";
 import "dart:convert";
 
 import "package:flutter/material.dart";
@@ -70,32 +70,6 @@ class _RankingScreenState extends State<RankingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    Widget copa(String value, String label, String? emoji) {
-      final on = _copa == value;
-      // Mismo control de pestañas que "Mi juego" y "Campeonatos".
-      return Expanded(
-        child: TapFeedback(
-          onTap: () {
-            if (on) return;
-            setState(() => _copa = value);
-            _load();
-          },
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            height: 38,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: on ? (AppColors.isLight ? Colors.white : AppColors.scorifySurface3) : Colors.transparent,
-              borderRadius: BorderRadius.circular(99),
-            ),
-            child: Text("${emoji == null ? "" : "$emoji "}$label",
-                style: TextStyle(
-                    fontFamily: AppTypography.body, fontSize: 13, fontWeight: on ? FontWeight.w700 : FontWeight.w600, color: on ? AppColors.scorifyInk : AppColors.scorifyTextMuted)),
-          ),
-        ),
-      );
-    }
-
     final head = TextStyle(fontFamily: AppTypography.body, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: AppColors.scorifyTextMuted);
 
     return RefreshIndicator(
@@ -113,17 +87,15 @@ class _RankingScreenState extends State<RankingScreen> {
             style: TextStyle(fontFamily: AppTypography.body, fontSize: 13.5, height: 1.4, color: AppColors.scorifyTextMuted),
           ),
           const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: AppColors.isLight ? AppColors.scorifySurface3 : AppColors.scorifyCardFill,
-              borderRadius: BorderRadius.circular(99),
-            ),
-            child: Row(children: [
-              copa("general", "General", null),
-              copa("oro", "Oro", "🥇"),
-              copa("plata", "Plata", "🥈"),
-            ]),
+          SlidingSegmented(
+            labels: const ["General", "🥇 Oro", "🥈 Plata"],
+            selected: const ["general", "oro", "plata"].indexOf(_copa).clamp(0, 2),
+            onTap: (i) {
+              final v = const ["general", "oro", "plata"][i];
+              if (v == _copa) return;
+              setState(() => _copa = v);
+              _load();
+            },
           ),
           const SizedBox(height: 20),
           if (_error != null)

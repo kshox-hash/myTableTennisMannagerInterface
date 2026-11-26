@@ -1,3 +1,4 @@
+import "package:myttmi/core/ui/effects.dart";
 import "package:myttmi/core/constants/match_status_labels.dart";
 import "package:myttmi/core/ui/motion.dart";
 import "package:myttmi/core/ui/app_button.dart";
@@ -323,16 +324,11 @@ class FavoriteLiveCard extends StatelessWidget {
     // Qué está pasando, en palabras: "Set 2 · Thiago gana 4-2", "Comienza el set 3"…
     String? status;
     if (live) {
-      String first(String n) => n.trim().split(RegExp(r"\s+")).first;
-      if (open == null) {
-        status = closed.isEmpty ? "Por comenzar · Mejor de ${d.bestOfSets}" : "Comienza el set $setNo";
-      } else if (open.p1 == open.p2) {
-        status = "Set $setNo · empate ${open.p1}-${open.p2}";
-      } else {
-        final lead = open.p1 > open.p2 ? first(d.player1Name) : first(d.player2Name);
-        final hi = open.p1 > open.p2 ? open.p1 : open.p2, lo = open.p1 > open.p2 ? open.p2 : open.p1;
-        status = "Set $setNo · $lead va $hi-$lo";
-      }
+      // Solo qué set se juega: el marcador ya dice quién va ganando (antes
+      // "Set 2 · Thiago va 4-2" repetía lo mismo que los números).
+      status = open == null
+          ? (closed.isEmpty ? "Por comenzar · Mejor de ${d.bestOfSets}" : "Comienza el set $setNo")
+          : "Set $setNo en juego";
       final to = d.liveTimeout?.text(d.player1Name, d.player2Name);
       if (to != null) status = "⏱ $to · $status";
     }
@@ -348,12 +344,17 @@ class FavoriteLiveCard extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(color: pillBg, borderRadius: BorderRadius.circular(Panel.radius)),
-                  child: Text(
-                    pill,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.3, color: pillFg),
-                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (live) ...[LiveDot(color: pillFg, size: 6), const SizedBox(width: 5)],
+                    Flexible(
+                      child: Text(
+                        pill,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.3, color: pillFg),
+                      ),
+                    ),
+                  ]),
                 ),
               ),
             ),
@@ -485,19 +486,19 @@ class _LiveScore extends StatelessWidget {
                 height: box,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(color: AppColors.scorifySurface2, borderRadius: BorderRadius.circular(6)),
-                child: Text("$sets",
+                child: ScoreBump("$sets",
                     style: TextStyle(fontFamily: AppTypography.display, fontSize: compact ? 12 : 14, fontWeight: FontWeight.w800, color: AppColors.scorifyText)),
               ),
               SizedBox(
                 width: ptsW,
-                child: Text(pts == null ? "–" : "$pts",
+                child: ScoreBump(pts == null ? "–" : "$pts",
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontFamily: AppTypography.display,
                       fontSize: compact ? 18 : 26,
                       height: 1.05,
                       fontWeight: FontWeight.w800,
-                      color: leads ? AppColors.scorifyNegative : AppColors.scorifyText,
+                      color: leads ? AppColors.scorifyButterfly : AppColors.scorifyText, // lima = va ganando (rojo era "perder")
                     )),
               ),
             ],
@@ -507,7 +508,7 @@ class _LiveScore extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(children: [const Spacer(), head("SETS", box), head("SET $setNo", ptsW)]),
+        Row(children: [const Spacer(), head("SETS", box), head("PUNTOS", ptsW)]),
         row(p1, sets1, o?.$1, o != null && o.$1 > o.$2),
         row(p2, sets2, o?.$2, o != null && o.$2 > o.$1),
       ],

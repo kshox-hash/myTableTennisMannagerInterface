@@ -13,6 +13,7 @@ import "package:myttmi/core/ui/panel_style.dart";
 import "package:myttmi/core/ui/app_button.dart";
 import "package:myttmi/features/home/presentation/my_matches_screen.dart";
 import "package:myttmi/core/constants/app_typography.dart";
+import "package:myttmi/core/ui/motion.dart";
 import "package:myttmi/core/ui/top_header.dart";
 import "package:myttmi/features/shell/shell_preload.dart";
 import "package:myttmi/features/tournament/models/tournament_model.dart";
@@ -77,6 +78,8 @@ class _HomeScreenState extends State<HomeScreen>
   // Mi fila en la tabla de CADA categoría donde estoy jugando grupos (antes
   // solo la del próximo partido destacado: con 3 categorías se veía una).
   List<({PlayerNextMatch match, PlayerStanding standing, int size, List<PlayerStanding> all, bool silver, int qualifiers})> _myGroups = const [];
+  /// Cuál de mis grupos se ve en "Mis grupos" (con varias categorías hay chips).
+  int _groupIdx = 0;
   // Partidos que me toca arbitrar (asignados por el organizador o por QR).
   List<RefereeMatch> _refMatches = const [];
   // "En vivo": cómo va cada categoría que estoy jugando (líderes,
@@ -891,19 +894,65 @@ class _HomeScreenState extends State<HomeScreen>
                           ),
                         ],
                       ],
-                      // Mi grupo: la tabla (mi fila resaltada). Una por categoría.
-                      for (final g in _myGroups) ...[
-                        HomeSectionTitle("Mi grupo", icon: Icons.groups_rounded, action: "Ver categoría", onAction: () => _openCategory(g.match)),
-                        HomeGroupTable(
-                          groupName: g.match.groupName ?? "",
-                          category: g.match.categoryDisplay,
-                          standings: g.all,
-                          myId: _profile?.idUser ?? "",
-                          hasSilver: g.silver,
-                          qualifiers: g.qualifiers,
-                          onTap: () => _openCategory(g.match),
-                        ),
-                      ],
+                      // Mis grupos: UNA tarjeta; con varias categorías, chips arriba
+                      // para cambiar (antes una tabla completa por categoría, una
+                      // tras otra, y el Inicio quedaba larguísimo).
+                      if (_myGroups.isNotEmpty)
+                        Builder(builder: (context) {
+                          final idx = _groupIdx.clamp(0, _myGroups.length - 1);
+                          final g = _myGroups[idx];
+                          final manyTournaments = _myGroups.map((x) => x.match.idTournament).toSet().length > 1;
+                          String chipLabel(PlayerNextMatch m) => manyTournaments ? "${m.categoryDisplay} · ${m.tournamentName}" : m.categoryDisplay;
+                          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                            HomeSectionTitle(_myGroups.length > 1 ? "Mis grupos" : "Mi grupo",
+                                icon: Icons.groups_rounded, action: "Ver categoría", onAction: () => _openCategory(g.match)),
+                            if (_myGroups.length > 1) ...[
+                              SizedBox(
+                                height: 40,
+                                child: ListView.separated(
+                                  scrollDirection: Axis.horizontal,
+                                  itemCount: _myGroups.length,
+                                  separatorBuilder: (_, __) => const SizedBox(width: 6),
+                                  itemBuilder: (_, i) {
+                                    final on = i == idx;
+                                    return TapFeedback(
+                                      onTap: () => setState(() => _groupIdx = i),
+                                      child: AnimatedContainer(
+                                        duration: const Duration(milliseconds: 200),
+                                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                                        alignment: Alignment.center,
+                                        decoration: BoxDecoration(
+                                          color: on ? AppColors.scorifyMint : AppColors.scorifyInput,
+                                          borderRadius: BorderRadius.circular(99),
+                                        ),
+                                        child: Text(chipLabel(_myGroups[i].match),
+                                            style: TextStyle(
+                                                fontFamily: AppTypography.body,
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w700,
+                                                color: on ? AppColors.scorifyOnMint : AppColors.scorifyTextMuted)),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                            ],
+                            AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 220),
+                              child: HomeGroupTable(
+                                key: ValueKey(g.match.idCategory),
+                                groupName: g.match.groupName ?? "",
+                                category: g.match.categoryDisplay,
+                                standings: g.all,
+                                myId: _profile?.idUser ?? "",
+                                hasSilver: g.silver,
+                                qualifiers: g.qualifiers,
+                                onTap: () => _openCategory(g.match),
+                              ),
+                            ),
+                          ]);
+                        }),
                       // Últimos resultados (3).
                       if (_history.isNotEmpty) ...[
                         HomeSectionTitle("Últimos resultados", icon: Icons.show_chart_rounded,

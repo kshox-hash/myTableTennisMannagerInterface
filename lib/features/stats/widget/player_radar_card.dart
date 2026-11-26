@@ -5,11 +5,13 @@ import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/constants/app_typography.dart";
 import "package:myttmi/core/ui/panel_style.dart";
 
-/// Un atributo de la carta: nombre corto, valor 0..1 y cómo se calcula.
+/// Un atributo de la carta: nombre corto, valor 0..1 y qué significa en
+/// palabras ("Ganaste 45 de 52 partidos").
 class RadarStat {
   final String label;
   final double value; // 0..1
-  const RadarStat(this.label, this.value);
+  final String detail;
+  const RadarStat(this.label, this.value, this.detail);
   int get score => (value.clamp(0.0, 1.0) * 99).round();
 }
 
@@ -65,7 +67,14 @@ class _PlayerRadarCardState extends State<PlayerRadarCard> with SingleTickerProv
       ),
       padding: const EdgeInsets.fromLTRB(16, 16, 12, 14),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Text("Tu carta de jugador",
+              style: TextStyle(fontFamily: AppTypography.display, fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.scorifyInk)),
+          const SizedBox(height: 2),
+          Text("Se arma sola con los resultados de todos tus partidos.",
+              style: TextStyle(fontFamily: AppTypography.body, fontSize: 12.5, fontWeight: FontWeight.w500, color: AppColors.scorifyTextMuted)),
+          const SizedBox(height: 6),
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -80,8 +89,8 @@ class _PlayerRadarCardState extends State<PlayerRadarCard> with SingleTickerProv
                       style: TextStyle(fontFamily: AppTypography.display, fontSize: 54, height: 1, fontWeight: FontWeight.w800, color: AppColors.scorifyInk),
                     ),
                     const SizedBox(height: 4),
-                    Text("GENERAL",
-                        style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.4, color: AppColors.scorifyTextMuted)),
+                    Text("NIVEL GENERAL",
+                        style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1, color: AppColors.scorifyTextMuted)),
                     const SizedBox(height: 10),
                     if (!empty)
                       Container(
@@ -102,6 +111,7 @@ class _PlayerRadarCardState extends State<PlayerRadarCard> with SingleTickerProv
                       painter: _RadarPainter(
                         stats: widget.stats,
                         progress: _t.value,
+                        showScores: !empty,
                         fill: empty ? AppColors.scorifyTextMuted : AppColors.scorifyMint,
                         grid: AppColors.scorifyHairline,
                         label: AppColors.scorifyText,
@@ -113,24 +123,8 @@ class _PlayerRadarCardState extends State<PlayerRadarCard> with SingleTickerProv
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          // Atributos con su número (lo que dibuja la estrella).
-          Row(
-            children: [
-              for (final s in widget.stats)
-                Expanded(
-                  child: Column(children: [
-                    Text(empty ? "—" : "${s.score}",
-                        style: TextStyle(fontFamily: AppTypography.display, fontSize: 18, fontWeight: FontWeight.w800, color: _scoreColor(s.score, empty))),
-                    const SizedBox(height: 1),
-                    Text(s.label.toUpperCase(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.3, color: AppColors.scorifyTextMuted)),
-                  ]),
-                ),
-            ],
-          ),
+          // Las explicaciones, plegadas: el número ya está en cada punta.
+          if (!empty) _Explain(stats: widget.stats),
           if (empty) ...[
             const SizedBox(height: 10),
             Text("Juega tu primer partido y tu carta se arma sola con tus resultados.",
@@ -142,19 +136,58 @@ class _PlayerRadarCardState extends State<PlayerRadarCard> with SingleTickerProv
     );
   }
 
-  Color _scoreColor(int v, bool empty) {
-    if (empty) return AppColors.scorifyTextMuted;
-    if (v >= 75) return AppColors.scorifyButterfly;
-    if (v >= 50) return AppColors.scorifyInk;
-    return AppColors.scorifyLive;
+}
+
+/// "¿Qué mide cada punta?": se abre al tocar (lo que antes era la lista
+/// de barras, que repetía la estrella).
+class _Explain extends StatefulWidget {
+  final List<RadarStat> stats;
+  const _Explain({required this.stats});
+
+  @override
+  State<_Explain> createState() => _ExplainState();
+}
+
+class _ExplainState extends State<_Explain> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      InkWell(
+        onTap: () => setState(() => _open = !_open),
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Text(_open ? "Ocultar" : "¿Qué mide cada punta?",
+                style: TextStyle(fontFamily: AppTypography.body, fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.scorifyMint)),
+            Icon(_open ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 18, color: AppColors.scorifyMint),
+          ]),
+        ),
+      ),
+      if (_open)
+        for (final s in widget.stats)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Text.rich(
+              TextSpan(children: [
+                TextSpan(text: "${s.label}: ", style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.scorifyInk)),
+                TextSpan(text: s.detail),
+              ]),
+              style: TextStyle(fontFamily: AppTypography.body, fontSize: 13, height: 1.3, fontWeight: FontWeight.w500, color: AppColors.scorifyTextMuted),
+            ),
+          ),
+    ]);
   }
 }
 
 class _RadarPainter extends CustomPainter {
   final List<RadarStat> stats;
   final double progress;
+  final bool showScores;
   final Color fill, grid, label, muted;
-  _RadarPainter({required this.stats, required this.progress, required this.fill, required this.grid, required this.label, required this.muted});
+  _RadarPainter({required this.stats, required this.progress, this.showScores = true, required this.fill, required this.grid, required this.label, required this.muted});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -207,16 +240,24 @@ class _RadarPainter extends CustomPainter {
       canvas.drawCircle(at(i, radius * v), 3.2, Paint()..color = fill);
     }
 
-    // Nombres en las puntas.
+    // Nombre y número en cada punta ("Victoria" / "74").
     for (var i = 0; i < n; i++) {
       final tp = TextPainter(
-        text: TextSpan(
-          text: stats[i].label,
-          style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, fontWeight: FontWeight.w700, color: label),
-        ),
+        textAlign: TextAlign.center,
+        text: TextSpan(children: [
+          TextSpan(
+            text: stats[i].label,
+            style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, fontWeight: FontWeight.w700, color: muted),
+          ),
+          if (showScores)
+            TextSpan(
+              text: "\n${stats[i].score}",
+              style: TextStyle(fontFamily: AppTypography.display, fontSize: 15, height: 1.15, fontWeight: FontWeight.w800, color: label),
+            ),
+        ]),
         textDirection: TextDirection.ltr,
       )..layout();
-      final o = at(i, radius + 13);
+      final o = at(i, radius + (showScores ? 19 : 13));
       canvas.save();
       tp.paint(canvas, o - Offset(tp.width / 2, tp.height / 2));
       canvas.restore();

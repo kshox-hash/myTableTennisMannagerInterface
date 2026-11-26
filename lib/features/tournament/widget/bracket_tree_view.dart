@@ -2,7 +2,6 @@ import "package:myttmi/core/constants/match_status_labels.dart";
 import "package:myttmi/routes/app_routes.dart";
 import "package:myttmi/core/clubs/club_crests.dart";
 import "package:myttmi/core/ui/panel_style.dart";
-import "package:myttmi/core/ui/user_avatar.dart";
 import 'package:flutter/material.dart';
 import 'package:myttmi/core/constants/app_colors.dart';
 import 'package:myttmi/core/constants/app_typography.dart';
@@ -51,7 +50,18 @@ class BracketTreeView extends StatefulWidget {
   State<BracketTreeView> createState() => _BracketTreeViewState();
 }
 
-class _BracketTreeViewState extends State<BracketTreeView> {
+class _BracketTreeViewState extends State<BracketTreeView> with SingleTickerProviderStateMixin {
+  // Las líneas de los ganadores se dibujan "avanzando" hacia la siguiente
+  // ronda: al abrir la llave y cada vez que se define un ganador nuevo.
+  late final AnimationController _advance = AnimationController(vsync: this, duration: const Duration(milliseconds: 750), value: 0);
+  int _decidedCount = -1;
+
+  @override
+  void dispose() {
+    _advance.dispose();
+    super.dispose();
+  }
+
   String? _highlightedPlayerId;
   final Map<String, GlobalKey> _matchKeys = {};
   final GlobalKey _wrapperKey = GlobalKey();
@@ -223,7 +233,17 @@ class _BracketTreeViewState extends State<BracketTreeView> {
       }
     }
 
+    final decided = lines.where((l) => l.decided).length;
+    final grew = decided != _decidedCount;
     setState(() => _lines = lines);
+    if (grew) {
+      _decidedCount = decided;
+      if (MediaQuery.maybeOf(context)?.disableAnimations ?? false) {
+        _advance.value = 1;
+      } else {
+        _advance.forward(from: 0);
+      }
+    }
   }
 
   @override
@@ -257,7 +277,12 @@ class _BracketTreeViewState extends State<BracketTreeView> {
           height: treeHeight,
           child: Stack(
             children: [
-              Positioned.fill(child: CustomPaint(painter: _LinesPainter(_lines))),
+              Positioned.fill(
+                child: AnimatedBuilder(
+                  animation: _advance,
+                  builder: (_, __) => CustomPaint(painter: _LinesPainter(_lines, _advance.value)),
+                ),
+              ),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -348,22 +373,42 @@ class _PendingBox extends StatelessWidget {
 
 class _LinesPainter extends CustomPainter {
   final List<_ConnectorLine> lines;
-  _LinesPainter(this.lines);
+  /// 0..1: cuánto avanzó el trazo celeste de los ganadores.
+  final double progress;
+  _LinesPainter(this.lines, [this.progress = 1]);
 
   @override
   void paint(Canvas canvas, Size size) {
+    final idle = AppColors.isLight ? AppColors.scorifyCardBorder : const Color(0xFF1A2C3A);
     for (final line in lines) {
-      final paint = Paint()
-        ..color = line.decided ? AppColors.scorifyMint : (AppColors.isLight ? AppColors.scorifyCardBorder : const Color(0xFF1A2C3A))
-        ..strokeWidth = line.decided ? 2.25 : 1.5
-        ..strokeJoin = StrokeJoin.round
-        ..strokeCap = StrokeCap.round
-        ..style = PaintingStyle.stroke;
       final path = Path()..moveTo(line.points.first.dx, line.points.first.dy);
       for (final p in line.points.skip(1)) {
         path.lineTo(p.dx, p.dy);
       }
-      canvas.drawPath(path, paint);
+      // Base gris siempre; encima, el tramo celeste del ganador avanzando.
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = idle
+          ..strokeWidth = 1.5
+          ..strokeJoin = StrokeJoin.round
+          ..strokeCap = StrokeCap.round
+          ..style = PaintingStyle.stroke,
+      );
+      if (!line.decided) continue;
+      final win = Paint()
+        ..color = AppColors.scorifyMint
+        ..strokeWidth = 2.25
+        ..strokeJoin = StrokeJoin.round
+        ..strokeCap = StrokeCap.round
+        ..style = PaintingStyle.stroke;
+      if (progress >= 1) {
+        canvas.drawPath(path, win);
+        continue;
+      }
+      for (final m in path.computeMetrics()) {
+        canvas.drawPath(m.extractPath(0, m.length * Curves.easeOutCubic.transform(progress.clamp(0.0, 1.0))), win);
+      }
     }
   }
 
@@ -508,7 +553,6 @@ class _PlayerRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final initial = name.trim().isEmpty ? "?" : name.trim().substring(0, 1).toUpperCase();
 
     return InkWell(
       onTap: idUser.isEmpty ? null : onTap,
@@ -525,27 +569,7 @@ class _PlayerRow extends StatelessWidget {
         ),
         child: Row(
           children: [
-            idUser.isEmpty
-                ? Container(
-                    width: 24,
-                    height: 24,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: highlighted ? Colors.white : AppColors.scorifySurface2,
-                    ),
-                    child: Text(
-                      initial,
-                      style: TextStyle(
-                        fontFamily: AppTypography.body,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: highlighted ? AppColors.scorifyMint : AppColors.scorifyTextMuted,
-                      ),
-                    ),
-                  )
-                : UserAvatar(userId: idUser, size: 24, name: name),
-            const SizedBox(width: 8),
+            // Sin avatar con la inicial: el club con su escudo va bajo el nombre.
             Expanded(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,

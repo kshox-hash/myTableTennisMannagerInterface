@@ -1,3 +1,4 @@
+import "package:myttmi/core/ui/effects.dart";
 import "package:myttmi/core/ui/panel_style.dart";
 import "package:myttmi/core/ui/motion.dart";
 import "package:myttmi/core/ui/page_skeleton.dart";
@@ -569,7 +570,7 @@ class _StatusChip extends StatelessWidget {
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (dot) ...[
-          Container(width: 6, height: 6, decoration: BoxDecoration(color: fg, shape: BoxShape.circle)),
+          LiveDot(color: fg, size: 6),
           const SizedBox(width: 5),
         ],
         Text(label, style: TextStyle(fontFamily: AppTypography.body, fontSize: 11.5, fontWeight: FontWeight.w800, color: fg)),

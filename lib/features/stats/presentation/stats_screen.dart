@@ -16,6 +16,8 @@ import 'package:myttmi/features/profile/models/profile_model.dart';
 import 'package:myttmi/features/shell/tab_auto_refresh.dart';
 import 'package:myttmi/routes/app_routes.dart';
 import 'package:myttmi/features/stats/widget/player_radar_card.dart';
+import 'package:myttmi/features/stats/widget/performance_sections.dart';
+import 'package:myttmi/features/stats/models/performance_model.dart';
 import 'package:myttmi/core/ui/app_button.dart';
 import 'package:myttmi/features/shell/app_shell.dart';
 
@@ -52,6 +54,10 @@ class _StatsScreenState extends State<StatsScreen> with TabAutoRefreshMixin<Stat
   final _playerApi = PlayerApi();
 
   PlayerStats? _stats;
+  /// Rendimiento calculado por el servidor (10-10, set decisivo, eliminaciones,
+  /// comparación de campeonatos). null mientras carga o si el servidor todavía
+  /// no lo tiene: la pantalla se ve igual, sin esas secciones.
+  PlayerPerformance? _perf;
   String? _myId;
   // Partidos terminados, del más reciente al más antiguo.
   List<PlayerMatchHistoryItem> _recent = [];
@@ -71,6 +77,10 @@ class _StatsScreenState extends State<StatsScreen> with TabAutoRefreshMixin<Stat
       if (!silent) _loading = true;
       _error = null;
     });
+    // Aparte: si falla, el resto de la pantalla no se cae.
+    _playerApi.getPerformance().then((p) {
+      if (mounted) setState(() => _perf = p);
+    }).catchError((_) {});
     try {
       final myId = await SessionStorage().getUserId();
       final results = await Future.wait([
@@ -117,12 +127,15 @@ class _StatsScreenState extends State<StatsScreen> with TabAutoRefreshMixin<Stat
   Widget build(BuildContext context) {
     if (!_loadedOnce) return const PageSkeleton();
     final s = _stats;
-    final played = s?.matchesPlayed ?? 0;
-    final won = s?.matchesWon ?? 0;
-    final lost = s?.matchesLost ?? (played - won).clamp(0, 1 << 30);
+    // Toda la pantalla con los mismos números: los reales del servidor si
+    // llegaron; si no, la tabla de estadísticas guardada.
+    final pf = _perf;
+    final played = pf?.matches.total ?? s?.matchesPlayed ?? 0;
+    final won = pf?.matches.won ?? s?.matchesWon ?? 0;
+    final lost = pf?.matches.lost ?? s?.matchesLost ?? (played - won).clamp(0, 1 << 30);
     final rate = played == 0 ? 0.0 : won / played;
-    final setsWon = s?.setsWon ?? 0;
-    final setsLost = s?.setsLost ?? 0;
+    final setsWon = pf?.sets.won ?? s?.setsWon ?? 0;
+    final setsLost = pf?.sets.lost ?? s?.setsLost ?? 0;
     final sets = setsWon + setsLost;
     final setRate = sets == 0 ? 0.0 : setsWon / sets;
     final streak = _streak;
@@ -130,17 +143,23 @@ class _StatsScreenState extends State<StatsScreen> with TabAutoRefreshMixin<Stat
     // Carta de jugador: atributos 0..1 armados con los datos reales.
     final recentWins = _recent.take(5).where(_won).length;
     final formValue = _recent.isEmpty ? rate : recentWins / _recent.take(5).length;
+    final lastN = _recent.take(5).length;
+    final diffPerMatch = played == 0 ? 0.0 : (setsWon - setsLost) / played;
+    String n1(double v) => v.toStringAsFixed(1).replaceAll(".", ",");
     final radar = [
-      RadarStat("Victoria", rate),
-      RadarStat("Sets", setRate),
-      RadarStat("Forma", formValue),
-      RadarStat("Rodaje", (played / 40).clamp(0.0, 1.0)),
+      RadarStat("Victoria", rate, "Ganaste $won de $played partidos"),
+      RadarStat("Sets", setRate, "Ganaste $setsWon de $sets sets"),
+      RadarStat("Forma", formValue,
+          lastN == 0 ? "Cómo vienes en tus últimos partidos" : "Ganaste $recentWins de tus últimos $lastN partidos"),
+      RadarStat("Rodaje", (played / 40).clamp(0.0, 1.0), "$played partidos jugados (40 o más = máximo)"),
       // Dominio: diferencia de sets por partido (+2 por partido = 100).
-      RadarStat("Dominio", played == 0 ? 0 : (0.5 + (setsWon - setsLost) / played / 4).clamp(0.0, 1.0)),
+      RadarStat("Dominio", played == 0 ? 0 : (0.5 + diffPerMatch / 4).clamp(0.0, 1.0),
+          played == 0 ? "Cuántos sets de ventaja sacas" : "${diffPerMatch >= 0 ? "+" : ""}${n1(diffPerMatch)} sets de ventaja por partido"),
     ];
-    final overall = played == 0
-        ? null
-        : (40 + 59 * (0.3 * radar[0].value + 0.2 * radar[1].value + 0.2 * radar[2].value + 0.15 * radar[3].value + 0.15 * radar[4].value)).round();
+    // Con los datos del servidor (todos los partidos reales) la carta sale de
+    // ahí; la tabla de estadísticas guardada puede estar desactualizada.
+    final perf = _perf;
+    final cardRadar = perf != null ? radarFromPerformance(perf) : radar;
     // "Ganas 7 de cada 10" (un decimal solo si hace falta: 6,5).
     final perTenText = (rate * 10).toStringAsFixed(1).replaceAll(".0", "").replaceAll(".", ",");
 
@@ -165,14 +184,18 @@ class _StatsScreenState extends State<StatsScreen> with TabAutoRefreshMixin<Stat
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.only(bottom: 24),
                           children: staggerChildren([
-                            // ── Carta de jugador (estilo videojuego) ──
-                            PlayerRadarCard(stats: radar, overall: overall),
-                            const SizedBox(height: 12),
-                            // ── Resumen: efectividad grande y los tres totales ──
-                            // (antes el % salía dos veces y los mini medidores
-                            // flotaban sueltos, sin panel).
+                            // ── Tabla con todos los datos (simple y clara) y
+                            // el resumen en frases. Antes: carta con estrella y
+                            // "nivel general", que confundía.
+                            if (perf != null) ...[
+                              PerformanceTable(p: perf),
+                              const SizedBox(height: 12),
+                              InsightsCard(p: perf, radar: cardRadar),
+                            ] else
+                            // Respaldo si el servidor todavía no calcula el
+                            // rendimiento: los totales de siempre.
                             SectionCard(
-                              title: "Resumen",
+                              title: "Partidos",
                               icon: Icons.insights_rounded,
                               padding: const EdgeInsets.all(16),
                               child: Column(
@@ -295,9 +318,9 @@ class _StatsScreenState extends State<StatsScreen> with TabAutoRefreshMixin<Stat
                               ),
                             ],
 
-                            // ── Sets ──
-                            const SizedBox(height: 14),
-                            SectionCard(
+                            // ── Sets ── (solo de respaldo: el análisis ahora es por partido)
+                            if (perf == null) const SizedBox(height: 14),
+                            if (perf == null) SectionCard(
                               title: "Sets",
                               icon: Icons.scoreboard_rounded,
                               trailing: sets == 0 ? null : Text("${(setRate * 100).round()}% ganados", style: TextStyle(fontFamily: AppTypography.body, fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.scorifyButterfly)),

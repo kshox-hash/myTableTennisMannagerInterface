@@ -1,7 +1,5 @@
+import "package:myttmi/core/ui/effects.dart";
 import "package:flutter/material.dart";
-import "package:myttmi/core/ui/motion.dart";
-import "package:myttmi/core/constants/app_colors.dart";
-import "package:myttmi/core/constants/app_typography.dart";
 import "package:myttmi/core/ui/top_header.dart";
 import "package:myttmi/features/calendar/presentation/calendar_screen.dart";
 import "package:myttmi/features/stats/presentation/stats_screen.dart";
@@ -75,46 +73,9 @@ class _HubTabs extends StatelessWidget {
   const _HubTabs({required this.labels, required this.selected, required this.onTap});
 
   @override
-  Widget build(BuildContext context) {
-    // Control segmentado moderno: píldora de fondo y la elegida como una
-    // píldora más clara encima (sin línea abajo ni separadores).
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: AppColors.isLight ? AppColors.scorifySurface3 : AppColors.scorifyCardFill,
-        borderRadius: BorderRadius.circular(99),
-      ),
-      child: Row(
-        children: [
-          for (var i = 0; i < labels.length; i++) ...[
-            Expanded(
-              child: TapFeedback(
-                onTap: () => onTap(i),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  height: 38,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: i == selected ? (AppColors.isLight ? Colors.white : AppColors.scorifySurface3) : Colors.transparent,
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                  child: Text(
-                    labels[i],
-                    style: TextStyle(
-                      fontFamily: AppTypography.body,
-                      fontSize: 13,
-                      fontWeight: i == selected ? FontWeight.w700 : FontWeight.w600,
-                      color: i == selected ? AppColors.scorifyInk : AppColors.scorifyTextMuted,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      // La pastilla elegida se desliza hasta la nueva opción (antes saltaba).
+      SlidingSegmented(labels: labels, selected: selected, onTap: onTap);
 }
 
 /// Campeonatos: Todos (buscar e inscribirse) · Míos (antes "Calendario") ·

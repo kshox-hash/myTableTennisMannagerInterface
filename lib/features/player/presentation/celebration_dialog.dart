@@ -1,3 +1,4 @@
+import "package:myttmi/core/ui/effects.dart";
 import "package:myttmi/core/ui/panel_style.dart";
 import "dart:convert";
 
@@ -472,7 +473,16 @@ class _ResultPage extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(22, 24, 22, 0),
       child: Column(
         children: [
-          _MedalBadge(position: position, size: 92),
+          // Confeti con los colores de la medalla al abrir un podio.
+          ConfettiBurst(
+            active: podiumPlace && position > 0,
+            colors: switch (position) {
+              1 => const [Color(0xFFF2C230), Color(0xFFFFE08A), Color(0xFFD99A2B), Color(0xFFA6D32D), Colors.white],
+              2 => const [Color(0xFFC0C7CF), Color(0xFFE6EAEE), Color(0xFF05B8DB), Colors.white],
+              _ => const [Color(0xFFD08A4E), Color(0xFFF0B27A), Color(0xFF05B8DB), Colors.white],
+            },
+            child: _MedalBadge(position: position, size: 92),
+          ),
           const SizedBox(height: 14),
           Text(
             title,

@@ -1,3 +1,4 @@
+import "package:myttmi/core/ui/effects.dart";
 import "package:myttmi/core/ui/motion.dart";
 import "package:myttmi/core/ui/stagger_in.dart";
 import "package:myttmi/core/ui/panel_style.dart";
@@ -202,7 +203,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                                   padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 3),
                                   decoration: BoxDecoration(color: AppColors.scorifyNegative, borderRadius: BorderRadius.circular(99)),
                                   child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                                    Icon(Icons.circle, size: 7, color: Colors.white),
+                                    LiveDot(color: Colors.white, size: 7),
                                     SizedBox(width: 6),
                                     Text("EN VIVO",
                                         style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: Colors.white)),
@@ -210,7 +211,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                                 ),
                               ),
                             if (played || live)
-                              Text(
+                              ScoreBump(
                                 "${played || live ? liveSets1 : 0} - ${played || live ? liveSets2 : 0}",
                                 textAlign: TextAlign.center,
                                 style: TextStyle(

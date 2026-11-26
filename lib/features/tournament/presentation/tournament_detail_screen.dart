@@ -426,7 +426,10 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
         child: Row(children: [
           Opacity(
             opacity: dim ? 0.5 : 1,
-            child: Container(
+            // Al inscribirse, el cuadrito se pinta de lima (animado).
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 350),
+              curve: Curves.easeOutCubic,
               width: 46,
               height: 46,
               decoration: BoxDecoration(
@@ -458,38 +461,58 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.scorifyText)),
                 const SizedBox(height: 4),
-                Row(children: [
-                  Icon(statusIcon, size: 16, color: statusColor),
-                  const SizedBox(width: 5),
-                  Flexible(
-                    child: Text(statusText,
-                        maxLines: 2,
-                        style: TextStyle(fontFamily: AppTypography.body, fontSize: 13.5, fontWeight: FontWeight.w700, color: statusColor)),
+                // El estado cambia con un fundido ("Inscripciones abiertas" → "Estás inscrito").
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 280),
+                  transitionBuilder: (child, a) => FadeTransition(
+                    opacity: a,
+                    child: SlideTransition(position: Tween(begin: const Offset(0, 0.4), end: Offset.zero).animate(a), child: child),
                   ),
-                ]),
+                  child: Row(key: ValueKey(statusText), children: [
+                    Icon(statusIcon, size: 16, color: statusColor),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(statusText,
+                          maxLines: 2,
+                          style: TextStyle(fontFamily: AppTypography.body, fontSize: 13.5, fontWeight: FontWeight.w700, color: statusColor)),
+                    ),
+                  ]),
+                ),
               ]),
             ),
           ),
           const SizedBox(width: 8),
-          if (canSubscribe)
-            TapFeedback(
-              onTap: busy ? null : () => _subscribe(c),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-                decoration: BoxDecoration(gradient: AppColors.primaryButton, borderRadius: BorderRadius.circular(99)),
-                child: busy
-                    ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.scorifyOnButterfly))
-                    : Text("Inscribirme",
-                        style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.scorifyOnButterfly)),
-              ),
-            ),
-          if (enrolled)
-            IconButton(
-              onPressed: () => _categoryMenu(c),
-              icon: Icon(Icons.more_vert_rounded, size: 22, color: AppColors.scorifyTextMuted),
-              tooltip: "Más opciones",
-              visualDensity: VisualDensity.compact,
-            ),
+          // "Inscribirme" se transforma en un ✓ que aparece con rebote.
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 420),
+            switchInCurve: Curves.elasticOut,
+            switchOutCurve: Curves.easeIn,
+            transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
+            child: canSubscribe
+                ? TapFeedback(
+                    key: const ValueKey("sub"),
+                    onTap: busy ? null : () => _subscribe(c),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                      decoration: BoxDecoration(gradient: AppColors.primaryButton, borderRadius: BorderRadius.circular(99)),
+                      child: busy
+                          ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.scorifyOnButterfly))
+                          : Text("Inscribirme",
+                              style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.scorifyOnButterfly)),
+                    ),
+                  )
+                : enrolled
+                    ? Row(key: const ValueKey("in"), mainAxisSize: MainAxisSize.min, children: [
+                        Icon(Icons.check_circle_rounded, size: 26, color: AppColors.scorifyButterfly),
+                        IconButton(
+                          onPressed: () => _categoryMenu(c),
+                          icon: Icon(Icons.more_vert_rounded, size: 22, color: AppColors.scorifyTextMuted),
+                          tooltip: "Más opciones",
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ])
+                    : const SizedBox.shrink(key: ValueKey("none")),
+          ),
           Icon(Icons.chevron_right_rounded, size: 28, color: AppColors.scorifyTextMuted),
         ]),
       ),

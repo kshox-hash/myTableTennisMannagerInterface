@@ -999,8 +999,8 @@ class _GroupTable extends StatelessWidget {
                           ),
                         ),
                       ),
-                      UserAvatar(userId: s.idUser, size: 26, name: s.playerName),
-                      const SizedBox(width: 10),
+                      // Sin avatar con la inicial: basta el escudo del club (abajo).
+                      const SizedBox(width: 4),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,

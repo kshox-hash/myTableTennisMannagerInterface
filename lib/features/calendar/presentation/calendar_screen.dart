@@ -90,6 +90,24 @@ class _CalendarScreenState extends State<CalendarScreen> with TabAutoRefreshMixi
     _loadUpcoming();
   }
 
+  /// Agrupa las inscripciones por campeonato (en el orden de fecha): el
+  /// primer evento de cada uno + los nombres de todas sus categorías.
+  static List<(CalendarEvent, List<String>)> _byTournament(List<CalendarEvent> events) {
+    final order = <String>[];
+    final first = <String, CalendarEvent>{};
+    final cats = <String, List<String>>{};
+    for (final e in events) {
+      if (!first.containsKey(e.tournamentId)) {
+        order.add(e.tournamentId);
+        first[e.tournamentId] = e;
+      }
+      final label = e.gender == "mixed" ? e.categoryName : "${e.categoryName} (${_genderLabel(e.gender)})";
+      final list = cats.putIfAbsent(e.tournamentId, () => []);
+      if (!list.contains(label)) list.add(label);
+    }
+    return [for (final id in order) (first[id]!, cats[id]!)];
+  }
+
   Future<void> _loadUpcoming() async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -176,9 +194,13 @@ class _CalendarScreenState extends State<CalendarScreen> with TabAutoRefreshMixi
 
         if (_upcoming.isNotEmpty) ...[
           _Section(_upcoming.any((e) => e.inProgress) ? "Tus campeonatos" : "Tus próximos campeonatos"),
-          for (final e in _upcoming.take(3)) ...[
+          // UNA fila por campeonato con todas sus categorías (antes una fila
+          // por categoría y solo las 3 primeras: con 3 categorías en un
+          // campeonato, el mismo aparecía repetido y otra quedaba fuera).
+          for (final (e, cats) in _byTournament(_upcoming).take(4)) ...[
             _EventCard(
               event: e,
+              categories: cats,
               onTap: () => _openTournament(e.tournamentId),
               onDateTap: () => _jumpTo(e.date),
             ),
@@ -320,9 +342,11 @@ class _RoundIcon extends StatelessWidget {
 /// de pared) y datos a la derecha.
 class _EventCard extends StatelessWidget {
   final CalendarEvent event;
+  /// Todas las categorías del campeonato en que estás (si viene, reemplaza a la de [event]).
+  final List<String>? categories;
   final VoidCallback onTap;
   final VoidCallback? onDateTap;
-  const _EventCard({required this.event, required this.onTap, this.onDateTap});
+  const _EventCard({required this.event, required this.onTap, this.onDateTap, this.categories});
 
   @override
   Widget build(BuildContext context) {
@@ -374,7 +398,12 @@ class _EventCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.scorifyText, height: 1.25)),
                 const SizedBox(height: 4),
-                Text("${e.categoryName} · ${_genderLabel(e.gender)}", maxLines: 1, overflow: TextOverflow.ellipsis, style: _muted),
+                Text(
+                  (categories != null && categories!.isNotEmpty) ? categories!.join("  ·  ") : "${e.categoryName} · ${_genderLabel(e.gender)}",
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: _muted,
+                ),
                 if (loc.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Row(
