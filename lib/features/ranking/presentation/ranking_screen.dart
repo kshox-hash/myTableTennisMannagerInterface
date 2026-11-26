@@ -114,7 +114,7 @@ class _RankingScreenState extends State<RankingScreen> {
                   child: Icon(Icons.military_tech_outlined, color: AppColors.scorifyTextMuted),
                 ),
                 const SizedBox(height: 14),
-                Text("Todavía no hay partidos jugados en la plataforma.",
+                Text("Ranking MyTTM: próximamente. Por ahora tus números están en Mi juego, y cada asociación lleva su propio ranking.",
                     textAlign: TextAlign.center,
                     style: TextStyle(fontFamily: AppTypography.body, fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.scorifyText)),
               ]),

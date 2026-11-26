@@ -69,8 +69,11 @@ class _AppShellState extends State<AppShell>
     RankingScreen(),
   ];
 
-  /// Barra de abajo: Inicio · Campeonatos · Ranking · Mi juego.
-  static const _navTabs = [0, 3, 4, 2];
+  /// Barra de abajo: Inicio · Campeonatos · Mi juego. Sin "Ranking"
+  /// (2026-11-26): el ranking lo ve cada administrador en su panel; los
+  /// jugadores no tienen ranking general por ahora. (El índice 4 queda por
+  /// si se vuelve a activar.)
+  static const _navTabs = [0, 3, 2];
 
   // Mismo lenguaje que CyberPageRoute (ver cyber_page_route.dart) pero para
   // un solo widget: el IndexedStack se apaga, en el punto más bajo se
@@ -305,7 +308,6 @@ class _AppShellState extends State<AppShell>
         main: [
           DrawerItem(Icons.home_outlined, "Inicio", () => _switchTab(0), selected: _index == 0),
           DrawerItem(Icons.emoji_events_outlined, "Campeonatos", () => _switchTab(3), selected: _index == 3),
-          DrawerItem(Icons.bar_chart_rounded, "Ranking", () => _switchTab(4), selected: _index == 4),
           DrawerItem(Icons.trending_up_rounded, "Mi juego", () => _switchTab(2), selected: _index == 2),
           DrawerItem(Icons.person_outline_rounded, "Mi perfil", _openProfile),
         ],
@@ -330,7 +332,6 @@ class _AppShellState extends State<AppShell>
         items: const [
           EFNavItem(label: "Inicio", icon: Icons.home_rounded),
           EFNavItem(label: "Campeonatos", icon: Icons.emoji_events_rounded),
-          EFNavItem(label: "Ranking", icon: Icons.leaderboard_rounded),
           EFNavItem(label: "Mi juego", icon: Icons.trending_up_rounded),
         ],
       ),
