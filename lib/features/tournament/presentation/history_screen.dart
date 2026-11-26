@@ -1,3 +1,4 @@
+import "package:myttmi/features/shell/app_shell.dart";
 import "package:flutter/material.dart";
 import "package:myttmi/core/ui/stagger_in.dart";
 import "package:myttmi/core/constants/app_colors.dart";
@@ -116,10 +117,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
     if (_items.isEmpty) {
       return ListView(
-        children: const [
+        children: [
           Padding(
-            padding: EdgeInsets.only(top: 40),
-            child: EmptyState(icon: Icons.history_rounded, message: "Todavía no has jugado ningún partido."),
+            padding: const EdgeInsets.only(top: 40),
+            child: EmptyState(
+              icon: Icons.history_rounded,
+              message: "Todavía no has jugado ningún partido.",
+              actionLabel: "Buscar campeonatos",
+              onAction: () => AppShellScope.of(context)?.switchTab(3, link: true),
+            ),
           ),
         ],
       );

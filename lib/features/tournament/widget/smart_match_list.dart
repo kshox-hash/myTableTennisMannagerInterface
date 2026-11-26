@@ -1,4 +1,7 @@
+import "package:myttmi/core/helpers/search_text.dart";
 import "package:flutter/material.dart";
+import "package:myttmi/core/ui/panel_style.dart";
+import "package:myttmi/core/ui/card_border.dart";
 import "package:myttmi/core/ui/premium_motion.dart";
 import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/constants/app_typography.dart";
@@ -89,11 +92,11 @@ class _SmartMatchListState extends State<SmartMatchList> {
     final all = _all;
     if (all == null) return const LoadingState(); // esqueleto que late (no un círculo girando)
 
-    final q = _q.trim().toLowerCase();
+    final q = foldSearch(_q);
     final realAll = all.where(_real).toList();
     final list = realAll
         .where(_inStage)
-        .where((m) => q.isEmpty || m.player1Name.toLowerCase().contains(q) || m.player2Name.toLowerCase().contains(q))
+        .where((m) => q.isEmpty || matchesSearch(m.player1Name, q) || matchesSearch(m.player2Name, q))
         .toList();
     bool mine(TournamentMatch m) => _myId != null && (m.player1Id == _myId || m.player2Id == _myId);
 
@@ -198,7 +201,7 @@ class _SmartMatchListState extends State<SmartMatchList> {
     if (!mineMatch) {
       return Text("FIN",
           textAlign: TextAlign.center,
-          style: TextStyle(fontFamily: AppTypography.body, fontSize: 9.5, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: AppColors.scorifyTextFaint));
+          style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: AppColors.scorifyTextFaint));
     }
     final won = m.winnerId == _myId;
     final c = won ? const Color(0xFF3DDC97) : const Color(0xFFFF6B6B);
@@ -252,7 +255,7 @@ class _SmartMatchListState extends State<SmartMatchList> {
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Container(
-          decoration: BoxDecoration(color: AppColors.scorifyCardFill, border: Border.all(color: AppColors.scorifyHairline)),
+          decoration: BoxDecoration(color: AppColors.scorifyCardFill, border: Border.all(color: AppColors.scorifyHairline), borderRadius: BorderRadius.circular(Panel.radius), boxShadow: lightCardShadow),
           child: Row(
             children: [
               for (var i = 0; i < opts.length; i++) ...[
@@ -369,7 +372,7 @@ class _SmartMatchListState extends State<SmartMatchList> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text("MESA",
-                            style: TextStyle(fontFamily: AppTypography.body, fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: AppColors.scorifyNegative)),
+                            style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: AppColors.scorifyNegative)),
                         const SizedBox(height: 2),
                         Text("${m.tableNumber}",
                             style: TextStyle(fontFamily: AppTypography.display, fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.scorifyInk, height: 1)),
@@ -403,7 +406,7 @@ class _SmartMatchListState extends State<SmartMatchList> {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text("TURNO",
-                          style: TextStyle(fontFamily: AppTypography.body, fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: AppColors.scorifyTextFaint)),
+                          style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: AppColors.scorifyTextFaint)),
                       const SizedBox(height: 2),
                       Text("$turn",
                           style: TextStyle(fontFamily: AppTypography.display, fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.scorifyTextMuted, height: 1)),

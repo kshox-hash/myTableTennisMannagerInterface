@@ -2,6 +2,7 @@ import "package:myttmi/core/ui/avatar_cache.dart";
 import "package:myttmi/core/helpers/text_format.dart";
 import "package:myttmi/core/helpers/json_parse.dart";
 import "package:myttmi/features/player/models/player_category_view_model.dart";
+import "package:myttmi/features/referee/match_cards.dart";
 
 class TournamentMatch {
   final String idMatch;
@@ -138,6 +139,12 @@ class MatchDetail {
   final int? tableNumber;
   final int? playedTableNumber;
   final String? refereeName;
+  /// Árbitro asignado (la pantalla de árbitro revisa si sigue siendo uno).
+  final String? refereeId;
+  /// Tarjetas mostradas por el árbitro (amarilla, amarilla+roja, roja).
+  final List<MatchCard> cards;
+  /// Tiempo muerto en curso (en vivo).
+  final LiveTimeout? liveTimeout;
   final int? player1Seed;
   final int? player2Seed;
 
@@ -169,6 +176,9 @@ class MatchDetail {
     this.tableNumber,
     this.playedTableNumber,
     this.refereeName,
+    this.refereeId,
+    this.cards = const [],
+    this.liveTimeout,
     this.player1Seed,
     this.player2Seed,
   });
@@ -208,6 +218,9 @@ class MatchDetail {
       tableNumber: intOrNull(json["table_number"]),
       playedTableNumber: intOrNull(json["played_table_number"]),
       refereeName: json["referee_name"] as String?,
+      refereeId: json["referee_id"] as String?,
+      cards: MatchCard.parse(json["cards"]),
+      liveTimeout: LiveTimeout.parse(json["live_timeout"]),
       player1Seed: intOrNull(json["seed1"]),
       player2Seed: intOrNull(json["seed2"]),
     );

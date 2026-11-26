@@ -1,8 +1,11 @@
+import "dart:async";
+import "package:myttmi/core/ui/motion.dart";
 import "package:myttmi/core/ui/panel_style.dart";
 import "package:myttmi/core/clubs/club_crests.dart";
 import "package:myttmi/core/ui/stagger_in.dart";
 import "package:myttmi/core/ui/user_avatar.dart";
 import "package:flutter/material.dart";
+import "package:myttmi/core/ui/card_border.dart";
 import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/constants/app_typography.dart";
 import "package:myttmi/core/constants/match_status_labels.dart";
@@ -17,6 +20,7 @@ import "package:myttmi/features/player/models/bracket_view_model.dart";
 import "package:myttmi/features/player/models/player_category_view_model.dart";
 import "package:myttmi/features/tournament/widget/group_card.dart";
 import "package:myttmi/routes/app_routes.dart";
+import "package:myttmi/core/ui/sets_pill.dart";
 
 const _playedStatuses = {"played", "walkover"};
 
@@ -66,6 +70,20 @@ class _MyCategoryScreenState extends State<MyCategoryScreen> {
   void initState() {
     super.initState();
     _load();
+    _liveTimer = Timer.periodic(const Duration(seconds: 4), (_) async {
+      try {
+        final d = await _future;
+        if (mounted && (d.view.phase == "groups" || d.view.phase == "bracket")) _load();
+      } catch (_) {}
+    });
+  }
+
+  Timer? _liveTimer;
+
+  @override
+  void dispose() {
+    _liveTimer?.cancel();
+    super.dispose();
   }
 
   void _load() {
@@ -132,7 +150,40 @@ class _MyCategoryScreenState extends State<MyCategoryScreen> {
             child: ScrollingHeaderPage(
               header: [
                 const SizedBox(height: 16),
-                TopHeader(title: widget.categoryLabel),
+                TapFeedback(
+                  onTap: () => Navigator.maybePop(context),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                    decoration: BoxDecoration(color: AppColors.scorifyInput, borderRadius: BorderRadius.circular(99)),
+                    child: Text("‹ Volver",
+                        style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.scorifyText)),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                FutureBuilder<_CategoryData>(
+                  future: _future,
+                  builder: (context, snap) {
+                    final phase = snap.data?.view.phase;
+                    final label = switch (phase) {
+                      "enrollment" => "Inscripciones abiertas",
+                      "groups" => "Fase de grupos",
+                      "bracket" => "Cuadro eliminatorio",
+                      "finished" => "Finalizado",
+                      _ => null,
+                    };
+                    return Row(children: [
+                      Expanded(
+                        child: Text(widget.categoryLabel,
+                            maxLines: 2, overflow: TextOverflow.ellipsis, style: AppTypography.h1.copyWith(fontSize: 21, height: 1.2)),
+                      ),
+                      if (label != null)
+                        PanelChip(
+                          label: label,
+                          color: phase == "finished" ? AppColors.scorifyMint : phase == "enrollment" ? AppColors.scorifyAccent : AppColors.scorifyButterfly,
+                        ),
+                    ]);
+                  },
+                ),
                 const SizedBox(height: 14),
               ],
               body: RefreshIndicator(
@@ -205,22 +256,10 @@ class _MyCategoryScreenState extends State<MyCategoryScreen> {
                         return ListView(
                           padding: const EdgeInsets.only(bottom: 24),
                           children: staggerChildren([
-                            _CategoryHero(
-                              finalPosition: view.phase == "finished" && data.generalStandings.source == "bracket"
-                                  ? generalStandings.where((x) => x.idUser == data.myUserId).firstOrNull?.position
-                                  : null,
-                              totalPlayers: generalStandings.isEmpty ? null : generalStandings.length,
-                              tournamentName: widget.tournamentName,
-                              categoryLabel: widget.categoryLabel,
-                              view: view,
-                              isEnrolled: isEnrolled,
-                              me: me,
-                            ),
-
                             // Accesos directos arriba (antes "Ver llave completa"
                             // quedaba al final, después de todos los grupos y la tabla).
-                            _QuickAccess(
-                              showGroups: !view.isRoundRobin || view.phase == "groups" || data.allGroups.isNotEmpty,
+                            if (view.phase == "bracket" || view.phase == "finished") _QuickAccess(
+                              showGroups: false,
                               groupsLabel: view.isRoundRobin ? "Tabla del grupo" : "Grupos",
                               showBracket: !view.isRoundRobin && (view.phase == "bracket" || view.phase == "finished"),
                               onGroups: () => _goViewMore("groups"),
@@ -290,9 +329,9 @@ class _MyCategoryScreenState extends State<MyCategoryScreen> {
                               ),
                             ],
 
-                            if (results.isNotEmpty) ...[
-                              _Section("Resultados (${results.length})"),
-                              ...results.map(
+                            if (results.isNotEmpty || upcoming.isNotEmpty) ...[
+                              const _Section("Mis partidos"),
+                              ...[...upcoming, ...results].map(
                                 (t) => Padding(
                                   padding: const EdgeInsets.only(bottom: 10),
                                   child: _MatchCard(
@@ -306,21 +345,6 @@ class _MyCategoryScreenState extends State<MyCategoryScreen> {
                               ),
                             ],
 
-                            if (upcoming.isNotEmpty) ...[
-                              const _Section("Próximos partidos"),
-                              ...upcoming.map(
-                                (t) => Padding(
-                                  padding: const EdgeInsets.only(bottom: 10),
-                                  child: _MatchCard(
-                                    match: t.match,
-                                    type: t.type,
-                                    myUserId: data.myUserId,
-                                    totalRounds: view.bracketTotalRounds,
-                                    onTap: () => _goMatchTyped(t.match, t.type),
-                                  ),
-                                ),
-                              ),
-                            ],
 
                             if (generalStandings.isNotEmpty) ...[
                               const SizedBox(height: 20),
@@ -487,7 +511,7 @@ class _GeneralStandingsList extends StatelessWidget {
       children: [
         if (champion)
           const Text("CAMPEÓN",
-              style: TextStyle(fontFamily: AppTypography.body, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.4, color: _gold)),
+              style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.4, color: _gold)),
         Text(
           isMe ? "${r.playerName} (tú)" : r.playerName,
           maxLines: 1,
@@ -935,19 +959,20 @@ class _GroupTable extends StatelessWidget {
                   width: 30,
                   child: Text("P", textAlign: TextAlign.center, style: head),
                 ),
+                const SizedBox(width: 6),
                 SizedBox(
-                  width: 38,
+                  width: 56,
                   child: Text("Sets", textAlign: TextAlign.center, style: head),
                 ),
               ],
             ),
           ),
-          for (final s in rows)
+          for (final s in rows) ...[
+            Divider(height: 1, thickness: 1, color: AppColors.scorifyHairline),
             Material(
               color: s.idUser == myUserId
                   ? AppColors.scorifyMint.withValues(alpha: 0.12)
                   : Colors.transparent,
-              borderRadius: BorderRadius.circular(Panel.radius),
               child: InkWell(
                 borderRadius: BorderRadius.circular(Panel.radius),
                 onTap: s.idUser == myUserId
@@ -1003,19 +1028,14 @@ class _GroupTable extends StatelessWidget {
                       num("${s.played}"),
                       num("${s.won}", strong: true),
                       num("${s.lost}"),
-                      SizedBox(
-                        width: 38,
-                        child: Text(
-                          "${s.setsFor}-${s.setsAgainst}",
-                          textAlign: TextAlign.center,
-                          style: _muted.copyWith(fontSize: 12),
-                        ),
-                      ),
+                      const SizedBox(width: 6),
+                      SizedBox(width: 56, child: Center(child: SetsPill(s.setsFor, s.setsAgainst))),
                     ],
                   ),
                 ),
               ),
             ),
+          ],
         ],
       ),
     );
@@ -1081,10 +1101,13 @@ class _MatchCard extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 30,
-            height: 30,
+            width: 34,
+            height: 34,
             alignment: Alignment.center,
-            color: played ? badgeColor.withValues(alpha: 0.16) : AppColors.scorifySurface2,
+            decoration: BoxDecoration(
+              color: played ? badgeColor.withValues(alpha: 0.16) : AppColors.scorifyInput,
+              borderRadius: BorderRadius.circular(10),
+            ),
             child: Text(
               played ? (iWon ? "G" : "P") : (m.tableNumber != null ? "${m.tableNumber}" : "–"),
               style: TextStyle(fontFamily: AppTypography.body, fontSize: 13, fontWeight: FontWeight.w800, color: played ? badgeColor : AppColors.scorifyText),
@@ -1100,21 +1123,28 @@ class _MatchCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.scorifyText)),
                 const SizedBox(height: 2),
-                Text(played ? meta : "$meta · $pillText",
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: _muted.copyWith(fontSize: 11.5)),
+                Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: _muted.copyWith(fontSize: 12)),
               ],
             ),
           ),
           const SizedBox(width: 10),
-          Text(
-            played ? "$mySets-$theirSets" : "VS",
-            style: TextStyle(
-              fontFamily: AppTypography.display,
-              fontSize: played ? 18 : 13,
-              fontWeight: FontWeight.w800,
-              color: played && iWon ? AppColors.scorifyInk : AppColors.scorifyTextMuted,
+          // Jugado: el marcador. Por jugar: el estado en una etiqueta
+          // ("● En mesa 1" en rojo, "Por jugar" en gris).
+          if (played)
+            Text(
+              "$mySets-$theirSets",
+              style: TextStyle(
+                fontFamily: AppTypography.display,
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: iWon ? AppColors.scorifyInk : AppColors.scorifyTextMuted,
+              ),
+            )
+          else
+            PanelChip(
+              label: m.tableNumber != null ? "● $pillText" : pillText,
+              color: m.tableNumber != null ? AppColors.scorifyNegative : null,
             ),
-          ),
         ],
       ),
     );
@@ -1248,7 +1278,7 @@ class _QuickAccess extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 14),
       child: Container(
-        decoration: BoxDecoration(color: AppColors.scorifyCardFill, border: Border.all(color: AppColors.scorifyHairline)),
+        decoration: BoxDecoration(color: AppColors.scorifyCardFill, border: Border.all(color: AppColors.scorifyHairline), borderRadius: BorderRadius.circular(Panel.radius), boxShadow: lightCardShadow),
         child: Row(
           children: [
             for (var i = 0; i < items.length; i++) ...[

@@ -1,5 +1,5 @@
 import "package:myttmi/core/ui/panel_style.dart";
-import "package:myttmi/core/helpers/image_url.dart";
+import "package:myttmi/core/ui/motion.dart";
 import "package:myttmi/core/ui/page_skeleton.dart";
 import "package:myttmi/core/ui/stagger_in.dart";
 import "package:myttmi/core/ui/app_button.dart";
@@ -8,7 +8,6 @@ import "package:myttmi/routes/cyber_page_route.dart";
 import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/constants/app_typography.dart";
 import "package:myttmi/core/ui/glass_card.dart";
-import "package:myttmi/core/ui/identicon.dart";
 import "package:myttmi/core/ui/list_states.dart";
 import "package:myttmi/core/ui/top_header.dart";
 import "package:myttmi/features/tournament/api/tournament_api.dart";
@@ -363,17 +362,12 @@ class _TournamentsScreenState extends State<TournamentsScreen>
     // "Finalizados" a una segunda línea en celulares angostos.
     // Barra segmentada premium: negro translúcido con filete fino y esquinas
     // rectas (como el botón "Buscar campeonatos" del Inicio).
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.scorifyCardFill,
-        border: Border.all(color: AppColors.scorifyHairline),
-      ),
-      child: Row(
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
       children: [
         for (final e in labels.entries) ...[
-          if (e.key != _ActiveFilter.all) Container(width: 1, height: 22, color: AppColors.scorifyHairline),
-          Expanded(
-            child: _FilterChip(
+          _FilterChip(
               label: e.value,
               selected: _activeFilter == e.key,
               onTap: () {
@@ -384,10 +378,8 @@ class _TournamentsScreenState extends State<TournamentsScreen>
                 if (e.key != _ActiveFilter.all) _loadAll();
               },
             ),
-          ),
         ],
       ],
-      ),
     );
   }
 
@@ -426,52 +418,24 @@ class _FilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Segmento de la barra: el elegido con un velo blanco tenue, texto blanco
-    // y una línea azul con brillo abajo; los demás en gris, sin fondo.
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          height: 44,
-          color: selected ? AppColors.scorifySelected : Colors.transparent,
-          child: Stack(
-            children: [
-              Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      label,
-                      style: TextStyle(
-                        fontFamily: AppTypography.body,
-                        fontSize: 13,
-                        fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                        color: selected ? AppColors.scorifyInk : AppColors.scorifyTextMuted,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: AnimatedOpacity(
-                  duration: const Duration(milliseconds: 180),
-                  opacity: selected ? 1 : 0,
-                  child: Container(
-                    height: 2,
-                    decoration: BoxDecoration(
-                      color: AppColors.scorifyMint,
-                      boxShadow: [BoxShadow(color: AppColors.scorifyMint.withValues(alpha: 0.7), blurRadius: 8)],
-                    ),
-                  ),
-                ),
-              ),
-            ],
+    // Filtro: el elegido en celeste sólido, los demás en gris (el degradado
+    // queda solo para el botón principal).
+    return TapFeedback(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.scorifyMint : AppColors.scorifyInput,
+          borderRadius: BorderRadius.circular(99),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontFamily: AppTypography.body,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: selected ? AppColors.scorifyOnMint : AppColors.scorifyTextMuted,
           ),
         ),
       ),
@@ -500,91 +464,85 @@ class _TournamentCard extends StatelessWidget {
       if ((t.address ?? "").trim().isNotEmpty) t.address!,
     ].join(" · ");
 
+    final date = DateTime.tryParse(t.eventDate ?? "");
+    String day(String? d) => (d ?? "").length >= 10 ? d!.substring(0, 10) : (d ?? "");
+    final multiDay = t.endDate != null && day(t.endDate) != day(t.eventDate);
+    const months = ["ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC"];
+    final faded = status == _Status.finished;
+
+    // Más contraste que antes (todo era gris sobre gris): bloque de fecha a
+    // la izquierda, nombre en blanco fuerte, datos con ícono y el estado en
+    // un chip tenue de su color en vez de celeste sólido.
     return GlassCard(
       onTap: onTap,
-      child: Column(
+      padding: const EdgeInsets.all(14),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Text(
-                  t.tournamentName,
+          Container(
+            width: 54,
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            decoration: BoxDecoration(
+              color: AppColors.scorifySurface2,
+              border: Border.all(color: AppColors.scorifyCardBorder),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(children: [
+              Text(date != null ? months[date.month - 1] : "—",
                   style: TextStyle(
-                    fontFamily: AppTypography.body,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    height: 1.3,
-                    color: AppColors.scorifyText,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              _StatusChip(status: status),
-            ],
-          ),
-          if ((t.organizerName ?? "").isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                ClipOval(
-                  child: (t.organizerAvatarUrl ?? "").isEmpty
-                      ? Identicon(seed: t.createdBy, size: 22)
-                      : Image.network(
-                          safeImageUrl(t.organizerAvatarUrl)!,
-                          width: 22,
-                          height: 22,
-                          cacheWidth: (22 * MediaQuery.devicePixelRatioOf(context)).round(),
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Identicon(seed: t.createdBy, size: 22),
-                        ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    "Organiza ${t.organizerName}",
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    // Secundario: no compite con el nombre del torneo.
-                    style: TextStyle(
                       fontFamily: AppTypography.body,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.scorifyTextMuted,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.8,
+                      color: faded ? AppColors.scorifyTextMuted : AppColors.scorifyMint)),
+              const SizedBox(height: 1),
+              Text(date != null ? "${date.day}" : "?",
+                  style: TextStyle(fontFamily: AppTypography.display, fontSize: 22, fontWeight: FontWeight.w800, height: 1.1, color: AppColors.scorifyInk)),
+            ]),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        t.tournamentName,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontFamily: AppTypography.display, fontSize: 16, fontWeight: FontWeight.w800, height: 1.25, color: AppColors.scorifyInk),
+                      ),
                     ),
+                    const SizedBox(width: 8),
+                    _StatusChip(status: status),
+                  ],
+                ),
+                const SizedBox(height: 5),
+                Row(children: [
+                  Icon(Icons.place_outlined, size: 14, color: AppColors.scorifyMint),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(place,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontFamily: AppTypography.body, fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.scorifyText)),
                   ),
+                ]),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 14,
+                  runSpacing: 4,
+                  children: [
+                    if (multiDay && t.eventDate != null) _Meta(icon: Icons.calendar_today_rounded, text: _formatRange(t.eventDate!, t.endDate)),
+                    _Meta(icon: Icons.category_outlined, text: "${t.categories.length} ${t.categories.length == 1 ? "categoría" : "categorías"}"),
+                    _Meta(icon: Icons.people_alt_outlined, text: quota != null ? "$enrolled / $quota inscritos" : "$enrolled inscritos"),
+                  ],
                 ),
               ],
             ),
-          ],
-          const SizedBox(height: 8),
-          Text(place, style: AppTypography.bodyMuted),
-          const SizedBox(height: 14),
-          Wrap(
-            spacing: 14,
-            runSpacing: 6,
-            children: [
-              if (t.eventDate != null)
-                _Meta(
-                  icon: Icons.calendar_today_rounded,
-                  color: AppColors.scorifyTextMuted,
-                  text: _formatRange(t.eventDate!, t.endDate),
-                ),
-              _Meta(
-                icon: Icons.emoji_events_rounded,
-                color: AppColors.scorifyTextMuted,
-                text:
-                    "${t.categories.length} ${t.categories.length == 1 ? "categoría" : "categorías"}",
-              ),
-              _Meta(
-                icon: Icons.group_rounded,
-                color: AppColors.scorifyTextMuted,
-                text: quota != null
-                    ? "$enrolled / $quota inscritos"
-                    : "$enrolled inscritos",
-              ),
-            ],
           ),
         ],
       ),
@@ -598,56 +556,40 @@ class _StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (label, bg, fg) = switch (status) {
-      _Status.upcoming => (
-        "Próximo",
-        AppColors.scorifyMint,
-        AppColors.scorifyOnMint,
-      ),
-      _Status.ongoing => (
-        "En curso",
-        AppColors.scorifyButterfly,
-        AppColors.scorifyOnButterfly,
-      ),
-      _Status.finished => (
-        "Finalizado",
-        AppColors.scorifySurface2,
-        AppColors.scorifyTextMuted,
-      ),
-      _Status.unknown => (
-        "Sin fecha",
-        AppColors.scorifySurface2,
-        AppColors.scorifyTextMuted,
-      ),
+    // En curso = coral (está pasando ahora), próximo = celeste, el resto gris.
+    // Colores sólidos (sin transparencias).
+    final (label, bg, fg, dot) = switch (status) {
+      _Status.ongoing => ("En curso", AppColors.scorifyLive, Colors.white, true),
+      _Status.upcoming => ("Próximo", AppColors.scorifyMint, AppColors.scorifyOnMint, false),
+      _Status.finished => ("Finalizado", AppColors.scorifySurface3, AppColors.scorifyText, false),
+      _Status.unknown => ("Sin fecha", AppColors.scorifySurface3, AppColors.scorifyText, false),
     };
-    return PanelChip.fromColors(label: label, bg: bg, fg: fg);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (dot) ...[
+          Container(width: 6, height: 6, decoration: BoxDecoration(color: fg, shape: BoxShape.circle)),
+          const SizedBox(width: 5),
+        ],
+        Text(label, style: TextStyle(fontFamily: AppTypography.body, fontSize: 11.5, fontWeight: FontWeight.w800, color: fg)),
+      ]),
+    );
   }
 }
 
 class _Meta extends StatelessWidget {
-  final IconData icon;
-  final Color color;
   final String text;
-  const _Meta({required this.icon, required this.color, required this.text});
+  final IconData icon;
+  const _Meta({required this.text, required this.icon});
 
   @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 14, color: color),
-        const SizedBox(width: 4),
-        Text(
-          text,
-          style: TextStyle(
-            fontFamily: AppTypography.body,
-            fontSize: 12,
-            fontWeight: FontWeight.w400,
-            letterSpacing: 0,
-            color: AppColors.scorifyTextMuted,
-          ),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: AppColors.scorifyTextMuted),
+          const SizedBox(width: 4),
+          Text(text, style: TextStyle(fontFamily: AppTypography.body, fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.scorifyText)),
+        ],
+      );
 }

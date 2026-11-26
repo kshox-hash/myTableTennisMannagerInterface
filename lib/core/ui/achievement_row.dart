@@ -186,11 +186,25 @@ class _AchievementsCardState extends State<AchievementsCard> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (list.isEmpty)
+              // Vacío con las tres medallas apagadas (antes solo texto).
               Padding(
-                padding: EdgeInsets.only(bottom: 8),
-                child: Text(
-                  "Todavía no tienes podios. Cuando quedes entre los 3 primeros de una categoría, tu medalla aparece aquí.",
-                  style: TextStyle(fontFamily: AppTypography.body, fontSize: 13, height: 1.4, fontWeight: FontWeight.w400, color: AppColors.scorifyTextMuted),
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  children: [
+                    Opacity(
+                      opacity: 0.35,
+                      child: Row(
+                        children: [for (final pos in [2, 1, 3]) Padding(padding: const EdgeInsets.only(right: 2), child: Medal(position: pos, size: pos == 1 ? 40 : 32))],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        "Todavía no tienes podios. Cuando quedes entre los 3 primeros de una categoría, tu medalla aparece aquí.",
+                        style: TextStyle(fontFamily: AppTypography.body, fontSize: 13, height: 1.4, fontWeight: FontWeight.w400, color: AppColors.scorifyTextMuted),
+                      ),
+                    ),
+                  ],
                 ),
               )
             else ...[

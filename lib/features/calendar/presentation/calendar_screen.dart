@@ -1,4 +1,5 @@
 import "package:myttmi/core/ui/panel_style.dart";
+import "package:myttmi/core/ui/motion.dart";
 import "package:myttmi/core/ui/page_skeleton.dart";
 import "package:myttmi/core/ui/stagger_in.dart";
 import "package:flutter/material.dart";
@@ -347,7 +348,7 @@ class _EventCard extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       child: Row(
         children: [
-          GestureDetector(
+          TapFeedback(
             onTap: onDateTap,
             child: Container(
               width: 58,

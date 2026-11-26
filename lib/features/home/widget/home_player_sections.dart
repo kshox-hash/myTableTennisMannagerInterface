@@ -7,6 +7,8 @@ import "package:myttmi/features/calendar/models/calendar_event.dart";
 import "package:myttmi/features/home/widget/home_v2.dart";
 import "package:myttmi/features/player/models/player_category_view_model.dart";
 import "package:myttmi/features/player/models/tournament_match_model.dart";
+import "package:myttmi/core/ui/sets_pill.dart";
+import "package:myttmi/core/ui/section_label.dart";
 
 /// Secciones del Inicio del jugador: datos primero, color solo para estado.
 /// (Mi grupo · Últimos resultados · Mis campeonatos.)
@@ -35,22 +37,14 @@ class HomeSectionTitle extends StatelessWidget {
   final String title;
   final String? action;
   final VoidCallback? onAction;
-  const HomeSectionTitle(this.title, {super.key, this.action, this.onAction});
+  final IconData? icon;
+  const HomeSectionTitle(this.title, {super.key, this.action, this.onAction, this.icon});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(2, 24, 2, 10), // 24 entre secciones
-      child: Row(
-        children: [
-          Expanded(child: Text(title.toUpperCase(), style: _s(11, w: FontWeight.w700, c: _accent, ls: 1.4))),
-          if (action != null)
-            GestureDetector(
-              onTap: onAction,
-              child: Text(action!, style: _s(12, w: FontWeight.w600, c: _muted)),
-            ),
-        ],
-      ),
+      child: WebSectionLabel(title, icon: icon, action: action, onAction: onAction),
     );
   }
 }
@@ -97,25 +91,32 @@ class HomeGroupTable extends StatelessWidget {
           Row(
             children: [
               const SizedBox(width: 22),
-              Expanded(child: Text("JUGADOR", style: _s(9.5, w: FontWeight.w700, c: _faint, ls: 1))),
-              SizedBox(width: 30, child: Text("PJ", textAlign: TextAlign.center, style: _s(9.5, w: FontWeight.w700, c: _faint))),
-              SizedBox(width: 30, child: Text("PG", textAlign: TextAlign.center, style: _s(9.5, w: FontWeight.w700, c: _faint))),
-              SizedBox(width: 40, child: Text("SETS", textAlign: TextAlign.right, style: _s(9.5, w: FontWeight.w700, c: _faint))),
+              Expanded(child: Text("JUGADOR", style: _s(11, w: FontWeight.w700, c: _faint, ls: 1))),
+              SizedBox(width: 30, child: Text("PJ", textAlign: TextAlign.center, style: _s(11, w: FontWeight.w700, c: _faint))),
+              SizedBox(width: 30, child: Text("PG", textAlign: TextAlign.center, style: _s(11, w: FontWeight.w700, c: _faint))),
+              const SizedBox(width: 6),
+              SizedBox(width: 56, child: Text("SETS", textAlign: TextAlign.center, style: _s(11, w: FontWeight.w700, c: _faint))),
             ],
           ),
           const SizedBox(height: 4),
-          for (var i = 0; i < rows.length; i++) _row(rows[i], i),
+          // Línea divisoria bajo el encabezado y entre cada jugador.
+          Divider(height: 1, thickness: 1, color: AppColors.scorifyHairline),
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) Divider(height: 1, thickness: 1, color: AppColors.scorifyHairline),
+            _row(rows[i], i),
+          ],
+          Divider(height: 1, thickness: 1, color: AppColors.scorifyHairline),
           // Leyenda dentro de la tarjeta (como la web: "Clasifica a Oro / a Plata").
           Padding(
             padding: const EdgeInsets.only(top: 8, bottom: 2),
             child: Row(
               children: [
                 _dot(_gold),
-                Text(hasSilver ? "Clasifica a Oro" : "Clasifica a la llave", style: _s(10.5, c: _muted)),
+                Text(hasSilver ? "Clasifica a Oro" : "Clasifica a la llave", style: _s(11, c: _muted)),
                 if (hasSilver) ...[
                   const SizedBox(width: 14),
                   _dot(_silver),
-                  Text("Clasifica a Plata", style: _s(10.5, c: _muted)),
+                  Text("Clasifica a Plata", style: _s(11, c: _muted)),
                 ],
               ],
             ),
@@ -139,7 +140,7 @@ class HomeGroupTable extends StatelessWidget {
     final qualifies = r.qualifiedToBracket;
     final silver = hasSilver && !qualifies && pos == qualifiers + 1 && r.played > 0;
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 1.5),
+      margin: EdgeInsets.zero,
       padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 6),
       color: me ? AppColors.scorifySelected : Colors.transparent,
       child: Row(
@@ -165,16 +166,14 @@ class HomeGroupTable extends StatelessWidget {
                 Text(me ? "Tú" : r.playerName,
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: _s(13, w: me ? FontWeight.w800 : FontWeight.w500)),
                 if ((r.clubName ?? "").trim().isNotEmpty)
-                  Text(r.clubName!.trim(), maxLines: 1, overflow: TextOverflow.ellipsis, style: _s(10.5, c: _faint)),
+                  Text(r.clubName!.trim(), maxLines: 1, overflow: TextOverflow.ellipsis, style: _s(11, c: _faint)),
               ],
             ),
           ),
           SizedBox(width: 30, child: Text("${r.played}", textAlign: TextAlign.center, style: _n(13, c: _muted))),
           SizedBox(width: 30, child: Text("${r.won}", textAlign: TextAlign.center, style: _n(13))),
-          SizedBox(
-            width: 40,
-            child: Text("${r.setsFor}-${r.setsAgainst}", textAlign: TextAlign.right, style: _n(13, c: _muted)),
-          ),
+          const SizedBox(width: 6),
+          SizedBox(width: 56, child: Center(child: SetsPill(r.setsFor, r.setsAgainst))),
         ],
       ),
     );
@@ -282,7 +281,7 @@ class HomeMyTournaments extends StatelessWidget {
               child: Column(
                 children: [
                   Text("${e.date.day}", style: _n(18)),
-                  Text(_months[e.date.month - 1], style: _s(9.5, w: FontWeight.w700, c: _muted, ls: 0.8)),
+                  Text(_months[e.date.month - 1], style: _s(11, w: FontWeight.w700, c: _muted, ls: 0.8)),
                 ],
               ),
             ),
@@ -301,7 +300,7 @@ class HomeMyTournaments extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 color: const Color(0x33FF4D5E),
-                child: Text("EN CURSO", style: _s(9.5, w: FontWeight.w800, c: const Color(0xFFFF6B7A), ls: 0.8)),
+                child: Text("EN CURSO", style: _s(11, w: FontWeight.w800, c: const Color(0xFFFF6B7A), ls: 0.8)),
               ),
           ],
         ),

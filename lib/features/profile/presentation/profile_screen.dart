@@ -1,9 +1,11 @@
+import "package:myttmi/features/shell/app_shell.dart";
 import "package:myttmi/core/ui/panel_style.dart";
 import "package:myttmi/core/ui/stagger_in.dart";
 import "package:myttmi/core/helpers/friendly_error.dart";
 import "package:myttmi/core/ui/section_card.dart";
 import "package:myttmi/core/ui/app_button.dart";
 import "package:flutter/material.dart";
+import "package:myttmi/core/ui/card_border.dart";
 import "package:myttmi/core/ui/user_avatar.dart";
 import "package:myttmi/core/ui/app_toast.dart";
 import "package:myttmi/core/constants/app_colors.dart";
@@ -22,6 +24,7 @@ import "package:myttmi/features/profile/api/clubs_api.dart";
 import "package:myttmi/features/profile/api/profile_api.dart";
 import "package:myttmi/features/profile/models/club_model.dart";
 import "package:myttmi/features/profile/models/profile_model.dart";
+import "package:myttmi/routes/app_routes.dart";
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -35,6 +38,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _playerApi = PlayerApi();
   late Future<UserProfile> future;
   Future<List<PlayerAchievement>>? achievementsFuture;
+  late Future<PlayerStats> statsFuture = api.getStats();
   bool _editing = false;
   bool _saving = false;
 
@@ -42,6 +46,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _lastNameCtrl = TextEditingController();
   final _countryCtrl = TextEditingController();
   String? _gender;
+  String? _hand;
+  String? _foreRubber;
+  String? _backRubber;
   DateTime? _birthDate;
 
   @override
@@ -124,6 +131,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       future = api.getMe();
     });
     await future;
+    statsFuture = api.getStats();
     await _loadAchievements();
   }
 
@@ -132,6 +140,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _lastNameCtrl.text = p.lastName ?? "";
     _countryCtrl.text = p.country ?? "";
     _gender = p.gender;
+    _hand = p.dominantHand;
+    _foreRubber = p.forehandRubber;
+    _backRubber = p.backhandRubber;
     _birthDate = p.birthDate;
     setState(() => _editing = true);
   }
@@ -148,6 +159,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
         firstName: _firstNameCtrl.text.trim(),
         lastName: _lastNameCtrl.text.trim(),
         gender: _gender,
+        sendStyle: true,
+        dominantHand: _hand,
+        forehandRubber: _foreRubber,
+        backhandRubber: _backRubber,
         country: _countryCtrl.text.trim(),
         birthDate: _birthDate == null
             ? null
@@ -185,6 +200,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  /// Lista para elegir (con "Sin especificar").
+  Widget _choice(String? value, Map<String, String> options, IconData icon, ValueChanged<String?> onChanged) => DropdownButtonFormField<String?>(
+        initialValue: options.containsKey(value) ? value : null,
+        isExpanded: true,
+        dropdownColor: AppColors.scorifySurface2,
+        borderRadius: BorderRadius.circular(Panel.radius),
+        icon: Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.scorifyTextMuted),
+        style: AppTypography.bodyText,
+        decoration: _inputDeco(icon),
+        items: [
+          const DropdownMenuItem<String?>(value: null, child: Text("Sin especificar")),
+          for (final e in options.entries) DropdownMenuItem<String?>(value: e.key, child: Text(e.value)),
+        ],
+        onChanged: onChanged,
+      );
+
   Widget _textInput(TextEditingController c, IconData? icon) =>
       TextField(controller: c, style: AppTypography.bodyText, decoration: _inputDeco(icon));
 
@@ -199,12 +230,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: ScrollingHeaderPage(
               header: [
                 const SizedBox(height: 16),
-                // Sin "cerrar sesión" acá: está en Ajustes y en el menú.
-                const TopHeader(title: "Perfil"),
-                const SizedBox(height: 14),
               ],
               body: FutureBuilder<UserProfile>(
                     future: future,
+                    // El perfil que ya cargó la app: se ve al instante y se actualiza al llegar.
+                    initialData: CurrentUser.me.value,
                     builder: (context, snap) {
                       if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
                         return const LoadingState();
@@ -288,6 +318,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     ),
                                   ),
                                   const SizedBox(height: 14),
+                                  _FormField(label: "Mano", child: _choice(_hand, UserProfile.handLabels, Icons.back_hand_outlined, (v) => setState(() => _hand = v))),
+                                  const SizedBox(height: 14),
+                                  _FormField(label: "Goma del derecho", child: _choice(_foreRubber, UserProfile.rubberLabels, Icons.sports_tennis_rounded, (v) => setState(() => _foreRubber = v))),
+                                  const SizedBox(height: 14),
+                                  _FormField(label: "Goma del revés", child: _choice(_backRubber, UserProfile.rubberLabels, Icons.sports_tennis_rounded, (v) => setState(() => _backRubber = v))),
+                                  const SizedBox(height: 14),
                                   _FormField(label: "País", child: _textInput(_countryCtrl, Icons.public_rounded)),
                                   const SizedBox(height: 20),
                                   Row(
@@ -321,20 +357,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         child: ListView(
                           padding: const EdgeInsets.only(bottom: 24),
                           children: [
-                            _ProfileHero(profile: p, onEdit: () => _startEditing(p)),
+                            FutureBuilder<PlayerStats>(
+                              future: statsFuture,
+                              builder: (context, st) => _ProfileHero(profile: p, stats: st.data, onEdit: () => _startEditing(p)),
+                            ),
                             const SizedBox(height: 14),
                             // Datos en un solo panel negro con filete (como el
                             // botón de Google del login), grilla 2×2 con divisores.
-                            _InfoPanel(
-                              tiles: [
-                                _InfoTile(icon: Icons.cake_rounded, label: "Edad", value: p.age == null ? "—" : "${p.age} años"),
-                                _InfoTile(icon: Icons.wc_rounded, label: "Género", value: _genderLabel(p.gender)),
-                                _InfoTile(
-                                  icon: Icons.public_rounded,
-                                  label: "País",
-                                  value: (p.country ?? "").trim().isEmpty ? "Sin especificar" : p.country!,
-                                ),
-                                _InfoTile(icon: Icons.calendar_today_rounded, label: "Miembro desde", value: _memberSince(p.createdAt)),
+                            _MyData(
+                              onEdit: () => _startEditing(p),
+                              rows: [
+                                ("Nombre", p.displayName),
+                                ("Género", (p.gender ?? "").isEmpty ? "—" : _genderLabel(p.gender)),
+                                ("Mano", UserProfile.handLabels[p.dominantHand] ?? "—"),
+                                ("Goma del derecho", UserProfile.rubberLabels[p.forehandRubber] ?? "—"),
+                                ("Goma del revés", UserProfile.rubberLabels[p.backhandRubber] ?? "—"),
+                                ("Nacimiento", p.birthDate == null ? "—" : _formatBirthDate(p.birthDate)),
+                                ("País", (p.country ?? "").trim().isEmpty ? "—" : p.country!),
+                                ("Correo", p.email),
                               ],
                             ),
                             if (achievementsFuture != null) ...[
@@ -350,6 +390,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               const SizedBox(height: 12),
                               const _DuesCard(),
                             ],
+                            const SizedBox(height: 18),
+                            Center(
+                              child: Text("Cuenta creada el ${_memberSince(p.createdAt)}",
+                                  style: TextStyle(fontFamily: AppTypography.body, fontSize: 12.5, color: AppColors.scorifyTextMuted)),
+                            ),
                           ],
                         ),
                       );
@@ -744,57 +789,125 @@ class _DuesCardState extends State<_DuesCard> {
 
 /// Cabecera del perfil: avatar grande, nombre, correo y chips, con el botón
 /// "Editar perfil" a mano (antes estaba al final de la pantalla).
+/// Carta de jugador: franja de color arriba, tu foto montada sobre ella,
+/// nombre, club y país, y tus números (partidos, victorias, efectividad).
 class _ProfileHero extends StatelessWidget {
   final UserProfile profile;
+  final PlayerStats? stats;
   final VoidCallback onEdit;
-  const _ProfileHero({required this.profile, required this.onEdit});
+  const _ProfileHero({required this.profile, required this.onEdit, this.stats});
 
   @override
   Widget build(BuildContext context) {
     final p = profile;
-    Widget chip(IconData icon, String text) => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: panelBox(),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 14, color: AppColors.scorifyMint),
-              const SizedBox(width: 4),
-              Text(text, style: TextStyle(fontFamily: AppTypography.body, fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.scorifyText)),
-            ],
-          ),
+    final played = stats?.matchesPlayed ?? 0;
+    final won = stats?.matchesWon ?? 0;
+    final rate = played == 0 ? null : (won * 100 / played).round();
+    Widget stat(String value, String label) => Expanded(
+          child: Column(children: [
+            Text(value, style: TextStyle(fontFamily: AppTypography.display, fontSize: 26, height: 1, fontWeight: FontWeight.w800, color: AppColors.scorifyText)),
+            const SizedBox(height: 6),
+            Text(label.toUpperCase(),
+                style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, letterSpacing: 0.8, fontWeight: FontWeight.w700, color: AppColors.scorifyTextMuted)),
+          ]),
         );
-    return GlassCard(
-      padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
-      child: Column(
-        children: [
+    Widget divider() => Container(width: 1, height: 34, color: AppColors.scorifyHairline);
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+      decoration: BoxDecoration(color: AppColors.scorifyCardFill, border: Border.all(color: AppColors.scorifyCardBorder), borderRadius: BorderRadius.circular(Panel.radius), boxShadow: lightCardShadow),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Container(
             padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(color: AppColors.scorifySurface2, shape: BoxShape.circle),
-            child: UserAvatar(userId: p.idUser, url: p.avatarUrl, size: 84),
+            decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.scorifyInput),
+            child: UserAvatar(userId: p.idUser, url: p.avatarUrl, size: 88),
           ),
-          const SizedBox(height: 12),
-          Text(
-            p.displayName,
-            textAlign: TextAlign.center,
-            style: TextStyle(fontFamily: AppTypography.body, fontSize: 22, fontWeight: FontWeight.w600, color: AppColors.scorifyText),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const SizedBox(height: 6),
+              PanelChip(label: "Jugador", icon: Icons.sports_tennis_rounded, color: AppColors.scorifyMint),
+              const SizedBox(height: 8),
+              Text(p.displayName,
+                  style: TextStyle(fontFamily: AppTypography.display, fontSize: 23, height: 1.15, fontWeight: FontWeight.w800, color: AppColors.scorifyText)),
+              if ((p.club ?? "").trim().isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Row(children: [
+                  Icon(Icons.shield_outlined, size: 15, color: AppColors.scorifyTextMuted),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(p.club!.trim(), style: AppTypography.bodyMuted.copyWith(fontSize: 14))),
+                ]),
+              ],
+            ]),
           ),
-          const SizedBox(height: 2),
-          Text(p.email, style: AppTypography.bodyMuted),
-          const SizedBox(height: 12),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              chip(Icons.sports_tennis_rounded, "Jugador"),
-              if ((p.club ?? "").isNotEmpty) chip(Icons.shield_rounded, p.club!),
-            ],
+        ]),
+        const SizedBox(height: 18),
+        Divider(height: 1, thickness: 1, color: AppColors.scorifyHairline),
+        const SizedBox(height: 16),
+        Row(children: [
+          stat(stats == null ? "—" : "$played", "Partidos"),
+          divider(),
+          stat(stats == null ? "—" : "$won", "Victorias"),
+          divider(),
+          stat(rate == null ? "—" : "$rate%", "Efectividad"),
+        ]),
+        const SizedBox(height: 18),
+        AppButton(label: "Editar perfil", icon: Icons.edit_outlined, onPressed: onEdit, height: 44),
+        const SizedBox(height: 8),
+        AppButton.outline(
+          label: "Ver mi ficha pública",
+          icon: Icons.visibility_outlined,
+          height: 40,
+          onPressed: () => Navigator.pushNamed(context, AppRoutes.playerProfile, arguments: {"userId": p.idUser, "playerName": p.displayName}),
+        ),
+      ]),
+    );
+  }
+}
+
+/// "Mis datos" como la web: etiqueta a la izquierda, valor a la derecha.
+class _MyData extends StatelessWidget {
+  final List<(String, String)> rows;
+  final VoidCallback onEdit;
+  const _MyData({required this.rows, required this.onEdit});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+      decoration: BoxDecoration(color: AppColors.scorifyCardFill, border: Border.all(color: AppColors.scorifyCardBorder), borderRadius: BorderRadius.circular(Panel.radius), boxShadow: lightCardShadow),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(
+            child: Text("Mis datos",
+                style: TextStyle(fontFamily: AppTypography.display, fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.scorifyText)),
           ),
-          const SizedBox(height: 16),
-          AppButton.outline(label: "Editar perfil", icon: Icons.edit_rounded, onPressed: onEdit),
+          TextButton.icon(
+            onPressed: onEdit,
+            icon: Icon(Icons.edit_outlined, size: 16, color: AppColors.scorifyTextMuted),
+            label: Text("Editar", style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.scorifyTextMuted)),
+          ),
+        ]),
+        const SizedBox(height: 4),
+        for (var i = 0; i < rows.length; i++) ...[
+          if (i > 0) Divider(height: 1, thickness: 1, color: AppColors.scorifyHairline),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 13),
+            child: Row(children: [
+              Text(rows[i].$1, style: TextStyle(fontFamily: AppTypography.body, fontSize: 14.5, color: AppColors.scorifyTextMuted)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(rows[i].$2,
+                    textAlign: TextAlign.right,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontFamily: AppTypography.body, fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.scorifyText)),
+              ),
+            ]),
+          ),
         ],
-      ),
+      ]),
     );
   }
 }
@@ -820,7 +933,7 @@ class _InfoTile extends StatelessWidget {
               children: [
                 Text(
                   label.toUpperCase(),
-                  style: TextStyle(fontFamily: AppTypography.body, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.1, color: AppColors.scorifyTextMuted),
+                  style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.1, color: AppColors.scorifyTextMuted),
                 ),
                 const SizedBox(height: 4),
                 Text(value,

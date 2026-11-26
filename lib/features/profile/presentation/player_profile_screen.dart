@@ -73,7 +73,7 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
             child: ScrollingHeaderPage(
               header: [
                 const SizedBox(height: 16),
-                TopHeader(title: widget.playerName ?? "Jugador"),
+                TopHeader(title: "Jugador"),
                 const SizedBox(height: 14),
               ],
               body: FutureBuilder<PublicPlayerProfile>(
@@ -93,66 +93,37 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
                       final p = snap.data!;
                       return ListView(
                         children: staggerChildren([
-                          // "Carta" de jugador: su foto grande (o sus iniciales sobre
-                          // el degradado cobalto) con el nombre y el club encima.
-                          SizedBox(
-                            height: 250,
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                if ((p.avatarUrl ?? "").trim().isNotEmpty)
-                                  Image.network(p.avatarUrl!, fit: BoxFit.cover, alignment: const Alignment(0, -0.3),
-                                      errorBuilder: (_, __, ___) => const SizedBox.shrink())
-                                else
-                                  const DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                        colors: [Color(0xFF0F2A5E), Color(0xFF0A1830), Color(0xFF07090D)],
-                                      ),
-                                    ),
-                                  ),
-                                if ((p.avatarUrl ?? "").trim().isEmpty)
-                                  Align(
-                                    alignment: const Alignment(0, -0.35),
-                                    child: UserAvatar(userId: p.idUser, size: 96, name: p.displayName),
-                                  ),
-                                const DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      stops: [0.35, 1],
-                                      colors: [Color(0x00000000), Color(0xE60B1017)],
-                                    ),
-                                  ),
-                                ),
-                                Positioned(
-                                  left: 18,
-                                  right: 18,
-                                  bottom: 16,
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(p.displayName,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: AppTypography.h1.copyWith(fontSize: 26, fontWeight: FontWeight.w800, height: 1.1)),
-                                      if (p.club != null) ...[
-                                        const SizedBox(height: 4),
-                                        ClubLine(
-                                          idUser: p.idUser,
-                                          club: p.club,
-                                          crestSize: 16,
-                                          style: AppTypography.bodyMuted.copyWith(fontSize: 13, color: const Color(0xCCFFFFFF)),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
+                          // Tarjeta del jugador (como "Mi perfil"): foto, nombre y club.
+                          // Se lee igual en claro y en oscuro.
+                          Container(
+                            padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
+                            decoration: BoxDecoration(
+                              color: AppColors.scorifyCardFill,
+                              borderRadius: BorderRadius.circular(Panel.radius),
+                              border: Border.all(color: AppColors.scorifyCardBorder),
+                            ),
+                            child: Column(children: [
+                              Container(
+                                padding: const EdgeInsets.all(4),
+                                decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.scorifyInput),
+                                child: UserAvatar(userId: p.idUser, url: p.avatarUrl, size: 92, name: p.displayName),
+                              ),
+                              const SizedBox(height: 14),
+                              Text(p.displayName,
+                                  textAlign: TextAlign.center,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.h1.copyWith(fontSize: 24, fontWeight: FontWeight.w800, height: 1.15)),
+                              if (p.club != null) ...[
+                                const SizedBox(height: 6),
+                                ClubLine(
+                                  idUser: p.idUser,
+                                  club: p.club,
+                                  crestSize: 16,
+                                  style: AppTypography.bodyMuted.copyWith(fontSize: 13.5),
                                 ),
                               ],
-                            ),
+                            ]),
                           ),
                           const SizedBox(height: 20),
                           Row(

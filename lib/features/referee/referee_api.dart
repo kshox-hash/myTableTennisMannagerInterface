@@ -5,6 +5,7 @@ import "package:myttmi/core/constants/app_config.dart";
 import "package:myttmi/core/helpers/endpoints.dart";
 import "package:myttmi/core/helpers/text_format.dart";
 import "package:myttmi/core/storage/session_storage.dart";
+import "package:myttmi/features/referee/match_cards.dart";
 
 /// Partido que me toca arbitrar (asignado por el organizador o por QR).
 class RefereeMatch {
@@ -75,11 +76,18 @@ class RefereeApi {
   }
 
   /// Sets terminados hasta ahora (marcador en vivo para jugadores y público).
-  Future<void> saveLive(String matchType, String matchId, List<(int, int)> sets) async {
+  /// [timeout]: tiempo muerto en curso; [clearTimeout] lo da por terminado.
+  Future<void> saveLive(String matchType, String matchId, List<(int, int)> sets,
+      {List<MatchCard>? cards, LiveTimeout? timeout, bool clearTimeout = false}) async {
     final r = await apiHttp.patch(
       Uri.parse("${AppConfig.baseUrl}${Endpoints.base}/bracket/referee/${_seg(matchType)}/$matchId/live-score"),
       headers: await _headers(),
-      body: jsonEncode({"set_scores": [for (final s in sets) {"p1": s.$1, "p2": s.$2}]}),
+      body: jsonEncode({
+        "set_scores": [for (final s in sets) {"p1": s.$1, "p2": s.$2}],
+        if (cards != null) "cards": [for (final c in cards) c.toJson()],
+        if (timeout != null) "timeout": {"player": timeout.player, "ends_at": timeout.endsAt.toUtc().toIso8601String()},
+        if (timeout == null && clearTimeout) "timeout": null,
+      }),
     );
     _decode(r.statusCode, r.body);
   }

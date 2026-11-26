@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import "package:myttmi/core/ui/motion.dart";
 import 'package:myttmi/core/constants/app_colors.dart';
 
 /// Título de sección: barra de acento + texto en mayúsculas, con link
@@ -33,7 +34,7 @@ class SectionHeader extends StatelessWidget {
           ),
         ),
         if (actionLabel != null && onAction != null)
-          GestureDetector(
+          TapFeedback(
             onTap: onAction,
             child: Text(
               actionLabel!,

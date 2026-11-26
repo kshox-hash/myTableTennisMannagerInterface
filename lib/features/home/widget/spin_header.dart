@@ -42,6 +42,9 @@ class SpinHeader extends StatelessWidget {
         children: [
           if (AppShellScope.of(context)?.openMenu != null)
             _IconButton(icon: Icons.menu_rounded, onTap: AppShellScope.of(context)!.openMenu!),
+          // Tu foto al lado del menú: el encabezado queda parejo (2 a cada lado del logo).
+          const SizedBox(width: 8),
+          const MyAvatarButton(size: 42),
           const Spacer(),
           if (onFavorites != null) ...[
             ValueListenableBuilder<List<FavoriteMatch>>(
@@ -61,9 +64,6 @@ class SpinHeader extends StatelessWidget {
             count: notificationsCount,
             onTap: onNotifications,
           ),
-          const SizedBox(width: 8),
-          // Tu foto: abre tu perfil (antes estaba en el menú lateral).
-          const MyAvatarButton(size: 42),
           if (onSettings != null) ...[const SizedBox(width: 8), _IconButton(icon: Icons.settings_rounded, onTap: onSettings!)],
         ],
           ),

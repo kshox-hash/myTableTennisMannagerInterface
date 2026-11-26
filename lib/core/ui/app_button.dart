@@ -79,7 +79,9 @@ class _AppButtonState extends State<AppButton> {
   @override
   Widget build(BuildContext context) {
     final v = widget.variant;
-    final radius = BorderRadius.circular(widget.radius ?? Panel.buttonRadius);
+    // Píldora, como los botones del área del jugador en la web.
+    final radius = BorderRadius.circular(widget.radius ?? 99);
+    final primary = v == AppButtonVariant.primary;
     final disabled = widget.onPressed == null;
     final small = widget.height < 40;
 
@@ -103,14 +105,16 @@ class _AppButtonState extends State<AppButton> {
                 const SizedBox(width: 8),
               ],
               Flexible(
+                // El principal en mayúsculas (como en la web); el resto normal.
                 child: Text(
-                  widget.label,
+                  primary ? widget.label.toUpperCase() : widget.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontFamily: AppTypography.body,
-                    fontSize: small ? 13 : 14,
-                    fontWeight: FontWeight.w600,
+                    fontSize: primary ? (small ? 12 : 13) : (small ? 13 : 14),
+                    fontWeight: primary ? FontWeight.w700 : FontWeight.w600,
+                    letterSpacing: primary ? 0.6 : 0,
                     color: fg,
                   ),
                 ),
@@ -138,7 +142,8 @@ class _AppButtonState extends State<AppButton> {
             ? null
             : switch (v) {
                 AppButtonVariant.primary => widget.gradient ?? appButtonGradient,
-                AppButtonVariant.outline => Panel.buttonGradient,
+                // Secundario: fondo gris de los campos (surface2 de la web).
+                AppButtonVariant.outline => LinearGradient(colors: [AppColors.scorifyInput, AppColors.scorifyInput]),
                 AppButtonVariant.danger => Panel.dangerButtonGradient,
               },
       ),
@@ -182,5 +187,5 @@ class _AppButtonState extends State<AppButton> {
 /// filtros): el mismo degradado y filete del botón principal.
 BoxDecoration selectedPillDecoration(bool selected) => BoxDecoration(
       gradient: selected ? Panel.primaryButtonGradient : null,
-      borderRadius: BorderRadius.circular(Panel.buttonRadius),
+      borderRadius: BorderRadius.circular(99),
     );

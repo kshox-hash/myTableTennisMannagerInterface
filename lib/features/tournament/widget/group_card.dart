@@ -2,8 +2,6 @@ import "package:myttmi/core/ui/panel_style.dart";
 import "package:myttmi/core/clubs/club_crests.dart";
 import "package:myttmi/core/ui/player_actions.dart";
 import "package:myttmi/core/ui/user_avatar.dart";
-import "package:myttmi/core/ui/section_card.dart";
-import "package:myttmi/core/ui/scoreboard.dart";
 import "package:flutter/material.dart";
 import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/constants/app_typography.dart";
@@ -63,38 +61,56 @@ class GroupCard extends StatelessWidget {
     // Sin el trofeo por fila (ensuciaba la tabla): tocar al jugador abre su perfil.
     const hasActions = false;
 
-    return SectionCard(
-      title: isMyGroup ? "${_label(group.groupName)} · Tu grupo" : _label(group.groupName),
-      icon: Icons.groups_rounded,
-      titleColor: isMyGroup ? AppColors.scorifyMint : null,
-      trailing: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        child: Text("${members.length} ${members.length == 1 ? "jugador" : "jugadores"}",
-            style: TextStyle(fontFamily: AppTypography.body, fontSize: 12, fontWeight: FontWeight.w400, color: AppColors.scorifyTextMuted)),
+    final playedCount = matches.where((m) => m.status == "played" || m.status == "walkover").length;
+    // En vivo = sin terminar y con puntos cargados (igual que la web; tener
+    // mesa asignada solo no basta).
+    final live = matches.where((m) => m.status != "played" && m.status != "walkover" && m.setScores.isNotEmpty).toList();
+    final rest = matches.where((m) => !live.contains(m)).toList();
+
+    // Como la tarjeta de grupo de la web: "Grupo 1 · 0 de 3 jugados", tabla
+    // # / JUGADOR / PJ / PG / SETS y, debajo, los partidos a la vista
+    // (los en mesa primero, en franja roja).
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.scorifyCardFill,
+        border: Border.all(color: isMyGroup ? AppColors.scorifyMint.withValues(alpha: 0.5) : AppColors.scorifyHairline),
+        borderRadius: BorderRadius.circular(Panel.radius),
       ),
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Encabezado de la tabla.
           Padding(
-            padding: const EdgeInsets.fromLTRB(8, 2, 8, 4),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+              Text(_label(group.groupName), style: TextStyle(fontFamily: AppTypography.display, fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.scorifyInk)),
+              if (isMyGroup) ...[
+                const SizedBox(width: 8),
+                Text("Tu grupo", style: TextStyle(fontFamily: AppTypography.body, fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.scorifyMint)),
+              ],
+              const Spacer(),
+              Text("$playedCount de ${matches.length} jugados",
+                  style: TextStyle(fontFamily: AppTypography.body, fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.scorifyTextMuted)),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
             child: Row(
               children: [
-                const SizedBox(width: 22 + 8 + 26 + 10),
-                Expanded(child: Text("Jugador", style: _head)),
+                SizedBox(width: 22, child: Text("#", style: _head)),
+                Expanded(child: Text("JUGADOR", style: _head)),
                 stat("PJ", style: _head),
-                stat("G", style: _head),
-                stat("P", style: _head),
-                if (hasActions) const SizedBox(width: _actionsW),
+                stat("PG", style: _head),
+                const SizedBox(width: 6),
+                SizedBox(width: 50, child: Text("SETS", textAlign: TextAlign.center, style: _head)),
               ],
             ),
           ),
-          for (var i = 0; i < members.length; i++) _memberRow(context, members[i], i, standing[members[i].idUser], anyPlayed, stat, hasActions),
-          // Leyenda chica bajo la tabla (secundaria): lima = clasifica, plateado = Plata.
-          if (qualifiers != null && qualifiers! > 0)
+          for (var i = 0; i < members.length; i++)
+            _memberRow(context, members[i], i, standing[members[i].idUser], anyPlayed, stat, hasActions),
+          if (qualifiers != null && qualifiers! > 0 && anyPlayed)
             Padding(
-              padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
               child: Wrap(
                 spacing: 14,
                 runSpacing: 6,
@@ -104,23 +120,108 @@ class GroupCard extends StatelessWidget {
                 ],
               ),
             ),
-          if (qualifiers == null && group.standings.any((s) => s.qualifiedToBracket)) ...[
-            const SizedBox(height: 6),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: _ruleChip(_gold, "Clasifica a la llave"),
-            ),
-          ],
-          // Resultados plegados: lo principal es la tabla; los partidos se abren al tocar.
-          if (matches.isNotEmpty)
-            _FoldedResults(
-              count: matches.length,
-              played: matches.where((m) => m.winnerId != null).length,
-              // Todos con la misma cantidad de columnas de set (la del partido más largo).
-              rows: [for (final m in matches) _matchRow(m, matches.fold<int>(0, (n, x) => x.setScores.length > n ? x.setScores.length : n))],
-            ),
+          if (matches.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            for (final m in live) _liveRow(m),
+            for (var i = 0; i < rest.length; i++) ...[
+              if (i > 0 || live.isEmpty) Divider(height: 1, thickness: 1, color: AppColors.scorifyHairline),
+              _vsRow(rest[i]),
+            ],
+          ] else
+            const SizedBox(height: 8),
         ],
       ),
+    );
+  }
+
+  /// Sets cerrados de cada uno y el set en juego (como liveSummary de la web):
+  /// un set está cerrado si alguien llegó a 11 con 2 de diferencia.
+  static (int, int, (int, int)?) _liveSummary(List<(int, int)> sets) {
+    var s1 = 0, s2 = 0;
+    (int, int)? open;
+    for (final x in sets) {
+      final closed = (x.$1 >= 11 || x.$2 >= 11) && (x.$1 - x.$2).abs() >= 2;
+      if (closed) {
+        x.$1 > x.$2 ? s1++ : s2++;
+      } else {
+        open = x;
+      }
+    }
+    return (s1, s2, open);
+  }
+
+  /// "Thiago Rivera Riquelme" → "Thiago Rivera" (nombre + primer apellido, como la web).
+  static String _short(String name) {
+    final p = name.trim().split(RegExp(r"\s+"));
+    return p.length > 2 ? "${p.first} ${p[p.length - 2]}" : name;
+  }
+
+  /// Partido en juego: franja roja tenue con "EN VIVO · SET N" y marcador tipo
+  /// tablero — sets ganados en cuadritos y los puntos del set en juego al medio.
+  Widget _liveRow(GroupMatchInfo m) {
+    final (s1, s2, open) = _liveSummary(m.setScores);
+    Widget box(int v) => Container(
+          width: 24,
+          height: 24,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: AppColors.scorifySurface3, borderRadius: BorderRadius.circular(6)),
+          child: Text("$v", style: _numStrong.copyWith(fontSize: 12)),
+        );
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.scorifyNegative.withValues(alpha: 0.07),
+        border: Border(left: BorderSide(color: AppColors.scorifyNegative, width: 3)),
+      ),
+      padding: const EdgeInsets.fromLTRB(13, 10, 16, 12),
+      child: Column(children: [
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Container(width: 6, height: 6, decoration: BoxDecoration(color: AppColors.scorifyNegative, shape: BoxShape.circle)),
+          const SizedBox(width: 6),
+          Text("EN VIVO${open != null ? " · SET ${s1 + s2 + 1}" : ""}",
+              style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: AppColors.scorifyNegative)),
+        ]),
+        const SizedBox(height: 6),
+        Row(children: [
+          Expanded(child: Text(_short(group.nameFor(m.player1Id)), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right, style: _vsName(false))),
+          const SizedBox(width: 10),
+          box(s1),
+          SizedBox(
+            width: 52,
+            child: open != null
+                ? Text("${open.$1} - ${open.$2}", textAlign: TextAlign.center, style: TextStyle(fontFamily: AppTypography.display, fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.scorifyInk))
+                : Text("sets", textAlign: TextAlign.center, style: _numMuted),
+          ),
+          box(s2),
+          const SizedBox(width: 10),
+          Expanded(child: Text(_short(group.nameFor(m.player2Id)), maxLines: 1, overflow: TextOverflow.ellipsis, style: _vsName(false))),
+        ]),
+      ]),
+    );
+  }
+
+  TextStyle _vsName(bool strong, {bool dim = false}) => TextStyle(
+      fontFamily: AppTypography.body,
+      fontSize: 13,
+      fontWeight: strong ? FontWeight.w800 : FontWeight.w600,
+      color: dim ? AppColors.scorifyTextMuted : AppColors.scorifyText);
+
+  /// "Jugador A  vs  Jugador B" (o el resultado en sets si ya se jugó).
+  Widget _vsRow(GroupMatchInfo m) {
+    final played = m.status == "played" || m.status == "walkover";
+    final wo = m.status == "walkover";
+    final w1 = played && m.winnerId == m.player1Id;
+    final w2 = played && m.winnerId == m.player2Id;
+    final mid = !played ? "vs" : (wo ? "W.O." : "${m.setsPlayer1} - ${m.setsPlayer2}");
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+      child: Row(children: [
+        Expanded(child: Text(group.nameFor(m.player1Id), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right, style: _vsName(w1, dim: played && !w1))),
+        SizedBox(
+          width: 56,
+          child: Text(mid, textAlign: TextAlign.center, style: played ? _numStrong : _numMuted.copyWith(fontWeight: FontWeight.w700)),
+        ),
+        Expanded(child: Text(group.nameFor(m.player2Id), maxLines: 1, overflow: TextOverflow.ellipsis, style: _vsName(w2, dim: played && !w2))),
+      ]),
     );
   }
 
@@ -131,7 +232,7 @@ class GroupCard extends StatelessWidget {
         children: [
           Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
           const SizedBox(width: 6),
-          Text(text, style: TextStyle(fontFamily: AppTypography.body, fontSize: 10.5, fontWeight: FontWeight.w500, color: AppColors.scorifyTextFaint)),
+          Text(text, style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.scorifyTextFaint)),
         ],
       );
 
@@ -147,24 +248,23 @@ class GroupCard extends StatelessWidget {
     final inSilver = !inGold && anyPlayed && hasSilver && q != null && pos == q + 1;
     final zone = inGold ? _gold : (inSilver ? _silver : null);
     return Material(
-      color: me ? AppColors.scorifyMint.withValues(alpha: 0.10) : Colors.transparent,
-      borderRadius: BorderRadius.circular(Panel.radius),
+      // Filas alternadas (como la web) y la mía en celeste tenue.
+      color: me ? AppColors.scorifyMint.withValues(alpha: 0.10) : (i.isEven ? AppColors.scorifySurface2.withValues(alpha: 0.55) : Colors.transparent),
       child: InkWell(
-        borderRadius: BorderRadius.circular(Panel.radius),
         onTap: () => Navigator.pushNamed(
           context,
           AppRoutes.playerProfile,
           arguments: {"userId": m.idUser, "playerName": m.displayName},
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: Row(
             children: [
               // Posición en círculo (como la web): lima clasifica, plateado Plata.
               Container(
-                width: 22,
-                height: 22,
-                margin: const EdgeInsets.only(right: 8),
+                width: 20,
+                height: 20,
+                margin: const EdgeInsets.only(right: 2),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(color: zone ?? Colors.transparent, shape: BoxShape.circle),
                 child: Text("${s?.position ?? i + 1}",
@@ -201,9 +301,21 @@ class GroupCard extends StatelessWidget {
                   ],
                 ),
               ),
-              stat(anyPlayed ? "${s?.played ?? 0}" : "–", style: _numMuted),
-              stat(anyPlayed ? "${s?.won ?? 0}" : "–", style: _numStrong),
-              stat(anyPlayed ? "${s?.lost ?? 0}" : "–", style: _numMuted),
+              stat("${s?.played ?? 0}", style: _numMuted.copyWith(fontSize: 13)),
+              stat("${s?.won ?? 0}", style: _numStrong),
+              const SizedBox(width: 6),
+              // Sets a favor : en contra, en cajita (como la web).
+              Container(
+                width: 50,
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: AppColors.scorifySurface2, borderRadius: BorderRadius.circular(4)),
+                child: Text.rich(TextSpan(children: [
+                  TextSpan(text: "${s?.setsFor ?? 0}", style: (s?.setsFor ?? 0) > 0 ? _numStrong : _numMuted),
+                  TextSpan(text: " : ", style: _numMuted),
+                  TextSpan(text: "${s?.setsAgainst ?? 0}", style: (s?.setsAgainst ?? 0) > 0 ? _numStrong : _numMuted),
+                ])),
+              ),
               if (hasActions)
                 SizedBox(
                   width: _actionsW,
@@ -216,86 +328,5 @@ class GroupCard extends StatelessWidget {
     );
   }
 
-  // Un partido como marcador (ver Scoreboard): cada jugador en su franja,
-  // arriba más clara y abajo más oscura, sets grandes y los puntos de cada
-  // set al lado. Sin jugar: los nombres y, a la derecha, "Mesa N" (en vivo)
-  // o "Por jugar"; W.O. con su etiqueta.
-  Widget _matchRow(GroupMatchInfo m, int setColumns) {
-    final played = m.status == "played" || m.status == "walkover";
-    final wo = m.status == "walkover";
-    final winner = !played ? null : (m.winnerId == m.player1Id ? 1 : (m.winnerId == m.player2Id ? 2 : null));
-    Widget? trailing;
-    if (wo) {
-      trailing = const PanelChip(label: "W.O.", fontSize: 11);
-    } else if (!played && m.tableNumber != null) {
-      trailing = PanelChip(label: "Mesa ${m.tableNumber}", color: AppColors.scorifyLive, fontSize: 11);
-    } else if (!played) {
-      trailing = Text(
-        "Por jugar",
-        style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.scorifyTextFaint),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 5, 4, 5),
-      child: Scoreboard(
-        player1: group.nameFor(m.player1Id),
-        player2: group.nameFor(m.player2Id),
-        sets1: played && !wo ? m.setsPlayer1 : null,
-        sets2: played && !wo ? m.setsPlayer2 : null,
-        winner: winner,
-        setScores: played && !wo ? m.setScores : const [],
-        setColumns: played && !wo ? setColumns : 0,
-        showScore: played && !wo,
-        trailing: trailing,
-      ),
-    );
-  }
 }
 
-/// "Resultados · 6 de 6 jugados  Ver ▾": plegado por defecto, se abre al tocar.
-class _FoldedResults extends StatefulWidget {
-  final int count;
-  final int played;
-  final List<Widget> rows;
-  const _FoldedResults({required this.count, required this.played, required this.rows});
-
-  @override
-  State<_FoldedResults> createState() => _FoldedResultsState();
-}
-
-class _FoldedResultsState extends State<_FoldedResults> {
-  bool _open = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SizedBox(height: 10),
-        InkWell(
-          onTap: () => setState(() => _open = !_open),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-            color: AppColors.scorifySurface2,
-            child: Row(
-              children: [
-                Icon(Icons.sports_tennis_rounded, size: 15, color: AppColors.scorifyTextMuted),
-                const SizedBox(width: 8),
-                Text("Resultados", style: TextStyle(fontFamily: AppTypography.body, fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.scorifyText)),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text("${widget.played} de ${widget.count} jugados",
-                      style: TextStyle(fontFamily: AppTypography.body, fontSize: 11.5, color: AppColors.scorifyTextMuted)),
-                ),
-                Text(_open ? "Ocultar" : "Ver",
-                    style: TextStyle(fontFamily: AppTypography.body, fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.scorifyMint)),
-                Icon(_open ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 18, color: AppColors.scorifyMint),
-              ],
-            ),
-          ),
-        ),
-        if (_open) ...[const SizedBox(height: 4), ...widget.rows],
-      ],
-    );
-  }
-}

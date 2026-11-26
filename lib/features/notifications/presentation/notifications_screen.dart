@@ -1,4 +1,5 @@
 import "package:myttmi/features/notifications/notification_nav.dart";
+import "package:myttmi/core/ui/motion.dart";
 import "package:flutter/material.dart";
 import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/constants/app_typography.dart";
@@ -18,6 +19,27 @@ class NotificationsScreen extends StatefulWidget {
 class _NotificationsScreenState extends State<NotificationsScreen> {
   final _api = NotificationsApi();
   Future<NotificationsSnapshot>? _future;
+  // Filtro como la web: Todas / No leídas.
+  bool _unreadOnly = false;
+
+  // Ícono y color de cada aviso (como la web).
+  (IconData, Color) _look(String type) {
+    if (type.startsWith("referee")) return (Icons.gavel_rounded, AppColors.scorifyButterfly);
+    if (type == "match_up_soon" || type == "match_on_table" || type == "next_match_ready") return (Icons.schedule_rounded, AppColors.scorifyPending);
+    if (type.startsWith("group") || type == "groups_started" || type == "groups_ending") return (Icons.groups_outlined, AppColors.scorifyMint);
+    if (type.startsWith("bracket") || type == "final_position" || type == "tournament_finished") return (Icons.emoji_events_outlined, AppColors.scorifyMint);
+    if (type.startsWith("enrollment")) return (Icons.how_to_reg_outlined, AppColors.scorifyMint);
+    if (type.startsWith("club")) return (Icons.shield_outlined, AppColors.scorifyMint);
+    if (type == "tournament_cancelled") return (Icons.event_busy_outlined, AppColors.scorifyNegative);
+    return (Icons.notifications_none_rounded, AppColors.scorifyMint);
+  }
+
+  String _when(String iso) {
+    final d = DateTime.tryParse(iso)?.toLocal();
+    if (d == null) return "";
+    final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
+    return "${d.day}/${d.month} $h:${d.minute.toString().padLeft(2, "0")} ${d.hour < 12 ? "a. m." : "p. m."}";
+  }
 
   @override
   void initState() {
@@ -104,28 +126,44 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 const SizedBox(height: 16),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: TopHeader(
-                    title: "Notificaciones",
-                    // Se abre como panel lateral: se cierra con la X, no con "volver".
-                    showBack: false,
-                    actions: [
-                      GestureDetector(
-                        onTap: _markAllRead,
-                        child: Text(
-                          "Marcar todo leído",
-                          style: AppTypography.bodyMuted.copyWith(
-                            color: AppColors.scorifyMint,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      HeaderIconButton(
-                        icon: Icons.close_rounded,
-                        onTap: () => Navigator.pop(context),
-                      ),
-                    ],
-                  ),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Expanded(child: Text("Notificaciones", style: AppTypography.h1.copyWith(fontSize: 27))),
+                      // Se abre como panel: se cierra con la X.
+                      HeaderIconButton(icon: Icons.close_rounded, onTap: () => Navigator.pop(context)),
+                    ]),
+                    const SizedBox(height: 6),
+                    TapFeedback(
+                      onTap: _markAllRead,
+                      child: Text("Marcar todas como leídas",
+                          style: TextStyle(fontFamily: AppTypography.body, fontSize: 14.5, fontWeight: FontWeight.w600, color: AppColors.scorifyMint)),
+                    ),
+                    const SizedBox(height: 12),
+                    FutureBuilder<NotificationsSnapshot>(
+                      future: _future,
+                      builder: (context, snap) {
+                        final unread = (snap.data?.items ?? const <AppNotification>[]).where((n) => !n.isRead).length;
+                        Widget pill(String label, bool on, VoidCallback tap) => TapFeedback(
+                              onTap: tap,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
+                                decoration: BoxDecoration(color: on ? AppColors.scorifyMint : AppColors.scorifyInput, borderRadius: BorderRadius.circular(99)),
+                                child: Text(label,
+                                    style: TextStyle(
+                                        fontFamily: AppTypography.body,
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: on ? AppColors.scorifyOnMint : AppColors.scorifyTextMuted)),
+                              ),
+                            );
+                        return Row(children: [
+                          pill("Todas", !_unreadOnly, () => setState(() => _unreadOnly = false)),
+                          const SizedBox(width: 8),
+                          pill(unread > 0 ? "No leídas ($unread)" : "No leídas", _unreadOnly, () => setState(() => _unreadOnly = true)),
+                        ]);
+                      },
+                    ),
+                  ]),
                 ),
                 const SizedBox(height: 10),
               ],
@@ -153,7 +191,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           );
                         }
 
-                        final items = snap.data?.items ?? [];
+                        final items = (snap.data?.items ?? []).where((n) => !_unreadOnly || !n.isRead).toList();
                         if (items.isEmpty) {
                           return ListView(
                             children: const [
@@ -185,101 +223,61 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                   8,
                                 ),
                                 child: Text(
-                                  entry,
+                                  entry.toUpperCase(),
                                   style: TextStyle(
                                     fontFamily: AppTypography.body,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.scorifyText,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 1.1,
+                                    color: AppColors.scorifyTextMuted,
                                   ),
                                 ),
                               );
                             }
                             final n = entry as AppNotification;
-                            return Material(
-                              color: n.isRead
-                                  ? Colors.transparent
-                                  : AppColors.scorifyMint.withValues(
-                                      alpha: 0.08,
-                                    ),
-                              child: InkWell(
-                                onTap: () => _markRead(n),
-                                child: Container(
-                                  width: double.infinity,
-                                  padding: const EdgeInsets.fromLTRB(
-                                    16,
-                                    12,
-                                    16,
-                                    12,
-                                  ),
-                                  decoration: const BoxDecoration(
-                                    border: Border(
-                                      bottom: BorderSide(
-                                        color: Color(0xFF1A2C3A),
+                            final (icon, tone) = _look(n.type);
+                            return Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                              child: Material(
+                                color: n.isRead ? AppColors.scorifyCardFill : AppColors.scorifyMint.withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(12),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(12),
+                                  onTap: () => _markRead(n),
+                                  child: Padding(
+                                    padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
+                                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                      Container(
+                                        width: 44,
+                                        height: 44,
+                                        decoration: BoxDecoration(shape: BoxShape.circle, color: tone.withValues(alpha: 0.15)),
+                                        child: Icon(icon, size: 21, color: tone),
                                       ),
-                                    ),
-                                  ),
-                                  child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
+                                      const SizedBox(width: 12),
                                       Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              n.title,
+                                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                          Text(n.title,
+                                              style: TextStyle(fontFamily: AppTypography.body, fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.scorifyText)),
+                                          const SizedBox(height: 3),
+                                          Text(n.message,
+                                              style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, height: 1.35, color: AppColors.scorifyTextMuted)),
+                                          const SizedBox(height: 5),
+                                          Text(_when(n.createdAt),
                                               style: TextStyle(
-                                                fontFamily: AppTypography.body,
-                                                fontSize: 14,
-                                                fontWeight: n.isRead
-                                                    ? FontWeight.w600
-                                                    : FontWeight.w600,
-                                                color: AppColors.scorifyText,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              n.message,
-                                              style: TextStyle(
-                                                fontFamily: AppTypography.body,
-                                                fontSize: 13,
-                                                height: 1.35,
-                                                fontWeight: FontWeight.w400,
-                                                color:
-                                                    AppColors.scorifyTextMuted,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 4),
-                                            Text(
-                                              _timeAgo(n.createdAt),
-                                              style: TextStyle(
-                                                fontFamily: AppTypography.body,
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w600,
-                                                color: n.isRead
-                                                    ? AppColors.scorifyTextFaint
-                                                    : AppColors.scorifyMint,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
+                                                  fontFamily: AppTypography.body,
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: n.isRead ? AppColors.scorifyTextFaint : AppColors.scorifyMint)),
+                                        ]),
                                       ),
                                       if (!n.isRead)
                                         Container(
-                                          width: 10,
-                                          height: 10,
-                                          margin: const EdgeInsets.only(
-                                            left: 12,
-                                            top: 6,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: AppColors.scorifyMint,
-                                            shape: BoxShape.circle,
-                                          ),
+                                          width: 9,
+                                          height: 9,
+                                          margin: const EdgeInsets.only(left: 10, top: 18),
+                                          decoration: BoxDecoration(color: AppColors.scorifyMint, shape: BoxShape.circle),
                                         ),
-                                    ],
+                                    ]),
                                   ),
                                 ),
                               ),

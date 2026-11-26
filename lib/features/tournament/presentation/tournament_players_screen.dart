@@ -1,3 +1,4 @@
+import "package:myttmi/core/helpers/search_text.dart";
 import "package:myttmi/core/ui/panel_style.dart";
 import "package:myttmi/core/ui/user_avatar.dart";
 import "package:myttmi/core/storage/session_storage.dart";
@@ -55,13 +56,7 @@ class _TournamentPlayersScreenState extends State<TournamentPlayersScreen> {
     super.dispose();
   }
 
-  static String _norm(String v) => v
-      .toLowerCase()
-      .replaceAll(RegExp("[áà]"), "a")
-      .replaceAll(RegExp("[éè]"), "e")
-      .replaceAll(RegExp("[íì]"), "i")
-      .replaceAll(RegExp("[óò]"), "o")
-      .replaceAll(RegExp("[úùü]"), "u");
+
 
   @override
   void initState() {
@@ -140,10 +135,10 @@ class _TournamentPlayersScreenState extends State<TournamentPlayersScreen> {
 
                       final all = snap.data?.participants ?? [];
                       final options = snap.data?.categories ?? const <CategoryOption>[];
-                      final q = _norm(_q.trim());
+                      final q = foldSearch(_q);
                       final players = all
                           .where((p) => _cat == null || p.idCategory == _cat)
-                          .where((p) => q.isEmpty || _norm("${p.playerName} ${p.clubName ?? ""}").contains(q))
+                          .where((p) => matchesSearch("${p.playerName} ${p.clubName ?? ""}", q))
                           .toList();
                       final bar = Padding(
                         padding: const EdgeInsets.only(bottom: 14),

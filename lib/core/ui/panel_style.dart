@@ -7,7 +7,7 @@ import "package:myttmi/core/constants/app_typography.dart";
 /// degradados. Los nombres se mantienen del estilo "panel" anterior para no
 /// tocar los call sites.
 abstract final class Panel {
-  static const double radius = 0; // rectas en toda la app (como el login)
+  static const double radius = 16; // tarjetas redondeadas para que se vea moderna (la app NO copia las esquinas cuadradas de la web)
 
   /// Filete (casi no se usa: las tarjetas van sin borde).
   static Color get edge => AppColors.scorifyCardBorder;
@@ -26,7 +26,7 @@ abstract final class Panel {
   static Color get field => AppColors.scorifySurface2;
   static const fieldBorder = Colors.transparent;
 
-  static const double buttonRadius = 0; // botones rectos (como el login)
+  static const double buttonRadius = 12; // botones y cajas internas redondeados
   static const buttonBorder = Colors.transparent;
 
   /// Botón secundario: gris liso.
@@ -82,14 +82,17 @@ class PanelTitleBar extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(16, trailing == null ? 14 : 8, trailing == null ? 16 : 8, 0),
       child: Row(
         children: [
-          // Título de tarjeta como el Inicio: mayúsculas chicas espaciadas en
-          // azul hielo, sin ícono genérico (rediseño premium).
+          // Título de tarjeta como la web: ícono y mayúsculas espaciadas en celeste.
+          if (icon != null) ...[
+            Icon(icon, size: 16, color: AppColors.scorifySection),
+            const SizedBox(width: 8),
+          ],
           Expanded(
             child: Text(
               title.toUpperCase(),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.3, color: AppColors.scorifySection),
+              style: TextStyle(fontFamily: AppTypography.body, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1.1, color: AppColors.scorifySection),
             ),
           ),
           if (trailing != null) trailing!,
@@ -129,11 +132,16 @@ class PanelChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = color ?? AppColors.scorifyTextMuted;
+    // Como los chips de la web: color sólido con texto que contraste (oscuro
+    // sobre lima/celeste/ámbar, blanco sobre tonos oscuros); sin color, gris.
+    final c = color?.withValues(alpha: 1);
+    final fg = c == null
+        ? AppColors.scorifyTextMuted
+        : (c.computeLuminance() > 0.3 ? const Color(0xFF041016) : Colors.white);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: color?.withValues(alpha: 0.16) ?? Panel.field,
+        color: c ?? AppColors.scorifySurface3,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(

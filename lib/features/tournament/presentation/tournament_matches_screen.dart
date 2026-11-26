@@ -1,3 +1,6 @@
+import "package:myttmi/core/helpers/search_text.dart";
+import "package:myttmi/core/ui/motion.dart";
+import "dart:async";
 import "package:myttmi/core/ui/panel_style.dart";
 import "package:myttmi/core/clubs/club_crests.dart";
 import "package:myttmi/core/ui/stagger_in.dart";
@@ -20,12 +23,13 @@ import "package:myttmi/core/ui/top_header.dart";
 import "package:myttmi/features/player/api/player_api.dart";
 import "package:myttmi/features/player/models/bracket_view_model.dart";
 import "package:myttmi/features/player/models/tournament_match_model.dart";
-import "package:myttmi/features/tournament/widget/smart_match_list.dart";
 import "package:myttmi/features/tournament/widget/bracket_tree_view.dart";
 import "package:myttmi/features/tournament/widget/group_card.dart";
 import "package:myttmi/routes/app_routes.dart";
 
-enum _ViewMode { list, groups, bracket }
+// Como la web: ya no hay lista suelta de "Partidos"; los partidos se ven
+// dentro de cada grupo y en la llave.
+enum _ViewMode { groups, bracket }
 
 TextStyle get _muted => TextStyle(
   fontFamily: AppTypography.body,
@@ -76,11 +80,6 @@ class TournamentMatchesScreen extends StatefulWidget {
 class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
   final _api = PlayerApi();
   Future<List<TournamentMatch>> _future = Future.value(const []);
-  String _statusFilter = "all";
-  static const _statusLabels = {"all": "Todos", "scheduled": "Por jugar", "finished": "Jugados"};
-  // Fase de los partidos de la lista: todos, solo grupos o solo llaves.
-  String _stageFilter = "all";
-  static const _stageLabels = {"all": "Grupos y llaves", "group": "Grupos", "bracket": "Llaves"};
   late _ViewMode _mode;
   /// Nivel del campeonato (elige la copa al final de la llave).
   String? _rankingLevel;
@@ -104,6 +103,7 @@ class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
       if (!mounted) return;
       final opts = categoryOptions(t.categories);
       setState(() {
+        _rankingLevel = t.rankingLevel;
         _cats = opts;
         final wanted = widget.initialCategoryId;
         _cat = wanted != null && t.categories.any((c) => c.idCategory == wanted)
@@ -117,13 +117,15 @@ class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
     _mode = switch (widget.initialMode) {
       "groups" => _ViewMode.groups,
       "bracket" => _ViewMode.bracket,
-      _ => _ViewMode.list,
+      _ => _ViewMode.groups,
     };
-    _load();
-    TournamentApi().getTournamentById(widget.tournamentId).then((t) {
-      if (mounted) setState(() => _rankingLevel = t.rankingLevel);
-    }).catchError((_) {});
-    _api.getAllTournamentMatches(widget.tournamentId).then((all) {
+    _liveTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (mounted && _anyPlaying) _load();
+    });
+    // Una sola pedida de todos los partidos al abrir (antes eran dos: una
+    // para los escudos/llave y otra para la vista).
+    _future = _api.getAllTournamentMatches(widget.tournamentId);
+    _future.then((all) {
       // Escudos de los clubes de cada categoría (grupos y llave).
       for (final c in {for (final m in all) m.idCategory}) {
         ClubCrests.load(widget.tournamentId, c);
@@ -138,14 +140,21 @@ class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
     }).catchError((_) {});
   }
 
+  Timer? _liveTimer;
+
+  bool get _anyPlaying => _allMatches.any((m) =>
+      m.status != "played" && m.status != "walkover" && (m.tableNumber != null || m.setScores.isNotEmpty));
+
+  @override
+  void dispose() {
+    _liveTimer?.cancel();
+    super.dispose();
+  }
+
   void _load() {
     // En modo Grupos/Llaves siempre se pide todo sin filtro de estado — esas
     // vistas necesitan ver las rondas futuras y las ya jugadas a la vez, si
     // no quedan incompletas.
-    if (_mode == _ViewMode.list) {
-      setState(() {});
-      return;
-    }
     setState(() {
       _future = _api.getAllTournamentMatches(widget.tournamentId);
     });
@@ -176,15 +185,50 @@ class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
             child: ScrollingHeaderPage(
               header: [
                 const SizedBox(height: 16),
-                TopHeader(title: widget.tournamentName, subtitle: "Partidos"),
+                // Como la web: "‹ Volver" en píldora y el título "Partidos".
+                Row(children: [
+                  TapFeedback(
+                    onTap: () => Navigator.maybePop(context),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                      decoration: BoxDecoration(color: AppColors.scorifyInput, borderRadius: BorderRadius.circular(99)),
+                      child: Text("‹ Volver",
+                          style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.scorifyText)),
+                    ),
+                  ),
+                  const Spacer(),
+                  // Jugadores inscritos (antes era un botón en cada fila de categoría).
+                  TapFeedback(
+                    onTap: () => Navigator.pushNamed(context, AppRoutes.tournamentPlayers, arguments: {
+                      "tournamentId": widget.tournamentId,
+                      "tournamentName": widget.tournamentName,
+                    }),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                      decoration: BoxDecoration(color: AppColors.scorifyInput, borderRadius: BorderRadius.circular(99)),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(Icons.people_alt_rounded, size: 16, color: AppColors.scorifyMint),
+                        const SizedBox(width: 6),
+                        Text("Jugadores",
+                            style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.scorifyText)),
+                      ]),
+                    ),
+                  ),
+                ]),
                 const SizedBox(height: 14),
-                _Segmented(
-                  items: [
-                    (label: "Partidos", selected: _mode == _ViewMode.list, locked: false, onTap: () => _setMode(_ViewMode.list)),
-                    (label: "Grupos", selected: _mode == _ViewMode.groups, locked: false, onTap: () => _setMode(_ViewMode.groups)),
-                    (label: "Llaves", selected: _mode == _ViewMode.bracket, locked: !_hasBracket, onTap: () => _setMode(_ViewMode.bracket)),
-                  ],
-                ),
+                Text("Grupos y llaves", style: AppTypography.h1.copyWith(fontSize: 24)),
+                const SizedBox(height: 2),
+                Text(widget.tournamentName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.bodyMuted.copyWith(fontSize: 13)),
+                const SizedBox(height: 14),
+                // Como la web: las pestañas aparecen solo cuando hay más de una
+                // (Llaves recién cuando existe la llave; antes salía con candado).
+                if (_hasBracket)
+                  _Segmented(
+                    items: [
+                      (label: "Grupos", selected: _mode == _ViewMode.groups, locked: false, onTap: () => _setMode(_ViewMode.groups)),
+                      (label: "Llaves", selected: _mode == _ViewMode.bracket, locked: false, onTap: () => _setMode(_ViewMode.bracket)),
+                    ],
+                  ),
                 // Una sola línea de filtros: categoría a la izquierda y, en la
                 // lista de partidos, el estado a la derecha (antes eran dos
                 // filas de chips y se veía amontonado).
@@ -198,11 +242,10 @@ class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
                 ],
                 const SizedBox(height: 14),
               ],
-              body: _mode == _ViewMode.list && !_catsLoaded
+              // Se espera a saber la categoría: si no, Grupos pedía primero los
+              // grupos de TODAS las categorías y después otra vez los de una.
+              body: !_catsLoaded
                   ? const LoadingState()
-                  : _mode == _ViewMode.list
-                  // Partidos ordenados por importancia: lo mío → en juego → próximos → jugados.
-                  ? SmartMatchList(tournamentId: widget.tournamentId, categoryId: _cat)
                   : RefreshIndicator(
                     color: AppColors.scorifyMint,
                     onRefresh: () async {
@@ -232,11 +275,7 @@ class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
                         if (_mode == _ViewMode.bracket) {
                           return _BracketByCategory(matches: matches, rankingLevel: _rankingLevel);
                         }
-                        if (_mode == _ViewMode.groups) {
-                          return _GroupsByCategory(tournamentId: widget.tournamentId, matches: matches);
-                        }
-                        // La lista "Partidos" la dibuja _PagedMatchList (paginada).
-                        return const SizedBox.shrink();
+                        return _GroupsByCategory(tournamentId: widget.tournamentId, matches: matches);
                       },
                     ),
                   ),
@@ -251,20 +290,41 @@ class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
 
 /// Partido "jugador vs jugador": tocar la tarjeta abre el partido y tocar
 /// a un jugador abre su perfil.
-class _MatchCard extends StatelessWidget {
+class TournamentMatchCard extends StatelessWidget {
   final TournamentMatch match;
-  const _MatchCard({required this.match});
+  const TournamentMatchCard({required this.match});
+
+  /// "Absoluto Serie A · Grupo 1" / "· Semifinal".
+  static String _context(TournamentMatch m) {
+    final cat = "${m.categoryType} ${m.categoryRange}".replaceAll(RegExp(r"\s+"), " ").trim();
+    String? stage;
+    if (m.matchType == "group" && (m.groupName ?? "").isNotEmpty) {
+      final g = RegExp(r"^GR-?(\w+)$", caseSensitive: false).firstMatch(m.groupName!.trim());
+      stage = "Grupo ${g != null ? g.group(1) : m.groupName}";
+    } else if (m.matchType == "bracket" && m.round != null && m.totalRounds != null) {
+      stage = switch (m.totalRounds! - m.round!) {
+        0 => "Final",
+        1 => "Semifinal",
+        2 => "Cuartos de final",
+        3 => "Octavos de final",
+        _ => "Ronda ${m.round}",
+      };
+    }
+    return [if (cat.isNotEmpty) cat, if (stage != null) stage].join(" · ");
+  }
 
   @override
   Widget build(BuildContext context) {
     final m = match;
     final played = m.status == "played" || m.status == "walkover";
-    final (pillText, pillBg, pillFg) = played
-        ? ("Finalizado", AppColors.scorifySurface2, AppColors.scorifyTextMuted)
-        : m.tableNumber != null
-            ? ("En mesa ${m.tableNumber}", AppColors.scorifyLive, AppColors.scorifyOnLive)
-            : (matchStatusText(m.status, m.resultReason), AppColors.scorifySurface2, AppColors.scorifyText);
-    final meta = "Partido ${m.matchNumber}";
+    final live = !played && m.tableNumber != null;
+    final (statusText, statusColor) = played
+        ? (m.status == "walkover" ? "W.O." : "Finalizado", AppColors.scorifyTextMuted)
+        : live
+            ? ("En mesa ${m.tableNumber}", AppColors.scorifyLive)
+            : (matchStatusText(m.status, m.resultReason), AppColors.scorifyTextMuted);
+    final ctx = _context(m);
+    final showScore = played || m.setScores.isNotEmpty;
 
     return GlassCard(
       onTap: () => Navigator.pushNamed(
@@ -272,62 +332,131 @@ class _MatchCard extends StatelessWidget {
         AppRoutes.matchDetail,
         arguments: {"matchType": m.matchType, "matchId": m.idMatch},
       ),
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      padding: EdgeInsets.zero,
       child: Column(
         children: [
-          Row(
+          // Encabezado en su propia franja (más clara y separada por una
+          // línea) para que no se confunda con las filas de los jugadores.
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
+            decoration: BoxDecoration(
+              color: AppColors.scorifySurface2,
+              border: Border(bottom: BorderSide(color: AppColors.scorifyCardBorder)),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(Panel.radius)),
+            ),
+            child: Row(
             children: [
-              Expanded(child: Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: _muted)),
-              // Guardar para seguirlo en vivo (solo si todavía no termina).
-              if (!played) FavoriteButton(matchType: m.matchType, matchId: m.idMatch, size: 20),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(color: pillBg, borderRadius: BorderRadius.circular(Panel.radius)),
-                child: Text(pillText,
-                    style: TextStyle(fontFamily: AppTypography.body, fontSize: 12, fontWeight: FontWeight.w600, color: pillFg)),
+              Expanded(
+                child: Text(ctx.isEmpty ? "Partido ${m.matchNumber}" : ctx,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontFamily: AppTypography.body, fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.scorifyTextMuted)),
               ),
+              if (!played) ...[FavoriteButton(matchType: m.matchType, matchId: m.idMatch, size: 18), const SizedBox(width: 8)],
+              Container(width: 7, height: 7, decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle)),
+              const SizedBox(width: 5),
+              Text(statusText, style: TextStyle(fontFamily: AppTypography.body, fontSize: 12, fontWeight: FontWeight.w700, color: statusColor)),
             ],
           ),
-          const SizedBox(height: 14),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: _Player(
-                  id: m.player1Id,
-                  name: m.player1Name,
-                  winner: played && m.winnerId == m.player1Id,
-                ),
-              ),
-              SizedBox(
-                width: 76,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: Text(
-                    played ? "${m.setsPlayer1} - ${m.setsPlayer2}" : "VS",
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: AppTypography.body,
-                      fontSize: played ? 22 : 16,
-                      fontWeight: FontWeight.w600,
-                      color: played ? AppColors.scorifyText : AppColors.scorifyTextMuted,
-                    ),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: _Player(
-                  id: m.player2Id,
-                  name: m.player2Name,
-                  winner: played && m.winnerId == m.player2Id,
-                ),
-              ),
-            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            child: Column(children: [
+          _ScoreRow(
+            id: m.player1Id,
+            name: m.player1Name,
+            club: m.player1Club,
+            sets: showScore ? m.setsPlayer1 : null,
+            points: [for (final x in m.setScores) (x.$1, x.$2)],
+            won: played && m.winnerId == m.player1Id,
+            lost: played && m.winnerId != null && m.winnerId != m.player1Id,
+          ),
+          // Línea entre los dos jugadores.
+          Padding(
+            padding: const EdgeInsets.only(left: 44, top: 10, bottom: 10),
+            child: Divider(height: 1, thickness: 1, color: AppColors.scorifyHairline),
+          ),
+          _ScoreRow(
+            id: m.player2Id,
+            name: m.player2Name,
+            club: m.player2Club,
+            sets: showScore ? m.setsPlayer2 : null,
+            points: [for (final x in m.setScores) (x.$2, x.$1)],
+            won: played && m.winnerId == m.player2Id,
+            lost: played && m.winnerId != null && m.winnerId != m.player2Id,
+          ),
+            ]),
           ),
         ],
       ),
     );
+  }
+}
+
+/// Fila de un jugador en la tarjeta de partido: avatar, nombre y club, los
+/// puntos de cada set y los sets ganados en una caja (lima si ganó).
+class _ScoreRow extends StatelessWidget {
+  final String id;
+  final String name;
+  final String? club;
+  final int? sets;
+  final List<(int, int)> points; // (mío, rival) por set
+  final bool won;
+  final bool lost;
+  const _ScoreRow({required this.id, required this.name, this.club, this.sets, required this.points, required this.won, required this.lost});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(children: [
+      Opacity(opacity: lost ? 0.6 : 1, child: UserAvatar(userId: id, size: 34, name: name)),
+      const SizedBox(width: 10),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: AppTypography.body,
+                fontSize: 14,
+                fontWeight: won ? FontWeight.w800 : FontWeight.w600,
+                color: lost ? AppColors.scorifyTextMuted : AppColors.scorifyInk,
+              )),
+          if ((club ?? "").trim().isNotEmpty)
+            Text(club!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: AppTypography.body, fontSize: 11.5, color: AppColors.scorifyTextMuted)),
+        ]),
+      ),
+      for (final p in points)
+        SizedBox(
+          width: 26,
+          child: Text("${p.$1}",
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: AppTypography.display,
+                fontSize: 14,
+                fontWeight: p.$1 > p.$2 ? FontWeight.w800 : FontWeight.w500,
+                color: p.$1 > p.$2 ? AppColors.scorifyInk : AppColors.scorifyTextFaint,
+              )),
+        ),
+      if (sets != null) ...[
+        const SizedBox(width: 8),
+        Container(
+          width: 34,
+          height: 34,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: won ? AppColors.scorifyButterfly : AppColors.scorifySurface3,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Text("$sets",
+              style: TextStyle(
+                fontFamily: AppTypography.display,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: won ? AppColors.scorifyOnButterfly : AppColors.scorifyText,
+              )),
+        ),
+      ],
+    ]);
   }
 }
 
@@ -405,10 +534,25 @@ class _GroupsByCategoryState extends State<_GroupsByCategory> {
   @override
   void didUpdateWidget(covariant _GroupsByCategory oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.matches != widget.matches) {
+    // Solo se vuelven a pedir los grupos si de verdad cambió algo (un
+    // resultado, un punto, una mesa). Antes la lista era "distinta" en cada
+    // redibujo del padre y se pedían todos los grupos de nuevo cada vez.
+    if (_sig(oldWidget.matches) != _sig(widget.matches)) {
       _future = _fetchAll();
     }
   }
+
+  static String _sig(List<TournamentMatch> ms) => [
+        for (final m in ms) "${m.idMatch}:${m.status}:${m.tableNumber}:${m.winnerId}:${m.setScores.join(",")}",
+      ].join("|");
+
+  /// Grupo elegido en la barra de grupos (null = todos).
+  String? _only;
+
+  // Una sola vez (antes se pedía en cada redibujo, p. ej. al escribir en el
+  // buscador, y la lista parpadeaba sin "mi grupo").
+  late final Future<String?> _myUserId = SessionStorage().getUserId();
+
 
   Future<List<(String label, CategoryGroupsView view)>> _fetchAll() async {
     final byCategory = <String, String>{}; // idCategory -> label
@@ -458,22 +602,50 @@ class _GroupsByCategoryState extends State<_GroupsByCategory> {
         }
 
         return FutureBuilder<String?>(
-          future: SessionStorage().getUserId(),
+          future: _myUserId,
           builder: (context, userSnap) {
             final myUserId = userSnap.data;
-            final q = _q.trim().toLowerCase().replaceFirst(RegExp(r"^grupos*"), "");
+            // Sin importar mayúsculas, tildes ni el orden de las palabras.
+            final q = foldSearch(_q).replaceFirst(RegExp(r"^grupos*"), "");
             bool hit(GroupFullView g) =>
                 q.isEmpty ||
-                g.groupName.toLowerCase().replaceFirst(RegExp(r"^gr-?"), "") == q ||
-                g.members.any((m) => m.displayName.toLowerCase().contains(q));
+                foldSearch(g.groupName).replaceFirst(RegExp(r"^gr-?"), "") == q ||
+                g.members.any((m) => matchesSearch(m.displayName, q));
             // Mi grupo primero; después el resto en su orden.
             List<GroupFullView> ordered(List<GroupFullView> gs) {
               final mine = gs.where((g) => myUserId != null && g.members.any((m) => m.idUser == myUserId));
               return [...mine, ...gs.where((g) => !mine.contains(g))].where(hit).toList();
             }
-            final anyHit = categories.any((c) => ordered(c.$2.groups).isNotEmpty);
-            return ListView(
-              padding: const EdgeInsets.only(bottom: 24),
+            // Se calcula una sola vez por dibujo (antes se reordenaba cada
+            // categoría unas 6 veces).
+            final byCat = [for (final c in categories) (c, ordered(c.$2.groups))];
+            final anyHit = byCat.any((c) => c.$2.isNotEmpty);
+            final totalGroups = byCat.fold<int>(0, (n, c) => n + c.$2.length);
+            final multiCat = byCat.where((c) => c.$2.isNotEmpty).length > 1;
+            // Lista perezosa: solo se dibujan los grupos que están en pantalla
+            // (con 33 grupos antes se armaban todas las tablas y partidos de
+            // una). La barra de grupos ahora muestra solo el elegido.
+            final items = <Widget Function()>[];
+            for (final (cat, gs) in byCat) {
+              final shown = _only == null ? gs : gs.where((g) => g.idGroup == _only).toList();
+              if (shown.isEmpty) continue;
+              if (multiCat) items.add(() => _CategoryTitle(cat.$1));
+              for (final g in shown) {
+                items.add(() => Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: GroupCard(
+                        group: g,
+                        myUserId: myUserId,
+                        isMyGroup: myUserId != null && g.members.any((m) => m.idUser == myUserId),
+                        qualifiers: cat.$2.qualifiersPerGroup,
+                        hasSilver: cat.$2.hasSilver,
+                      ),
+                    ));
+              }
+            }
+            void jumpTo(GroupFullView g) => setState(() => _only = _only == g.idGroup ? null : g.idGroup);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // Buscador: ir directo a una persona o a un grupo.
                 TextField(
@@ -490,33 +662,97 @@ class _GroupsByCategoryState extends State<_GroupsByCategory> {
                     border: OutlineInputBorder(borderSide: BorderSide.none, borderRadius: BorderRadius.zero),
                   ),
                 ),
-                const SizedBox(height: 14),
-                if (!anyHit)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 30),
-                    child: Center(child: Text("Ningún jugador ni grupo coincide con \"${_q.trim()}\".", style: AppTypography.bodyMuted)),
-                  ),
-                for (final cat in categories) ...[
-                  if (ordered(cat.$2.groups).isNotEmpty) _CategoryTitle(cat.$1),
-                  for (final g in ordered(cat.$2.groups)) ...[
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: GroupCard(
-                        group: g,
-                        myUserId: myUserId,
-                        isMyGroup: myUserId != null && g.members.any((m) => m.idUser == myUserId),
-                        qualifiers: cat.$2.qualifiersPerGroup,
-                        hasSilver: cat.$2.hasSilver,
-                      ),
+                // Barra de grupos (fija arriba): con muchos grupos, saltar a uno de un toque.
+                if (totalGroups > 3) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    height: 36,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      children: [
+                        if (_only != null)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: _GroupChip(label: "Todos", mine: false, selected: false, onTap: () => setState(() => _only = null)),
+                          ),
+                        for (final (cat, gs) in byCat)
+                          if (gs.isNotEmpty) ...[
+                            if (multiCat)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: Center(
+                                  child: Text(cat.$1,
+                                      style: TextStyle(fontFamily: AppTypography.body, fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.scorifyTextMuted)),
+                                ),
+                              ),
+                            for (final g in gs)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: _GroupChip(
+                                  label: groupLabel(g.groupName),
+                                  mine: myUserId != null && g.members.any((m) => m.idUser == myUserId),
+                                  selected: _only == g.idGroup,
+                                  onTap: () => jumpTo(g),
+                                ),
+                              ),
+                            const SizedBox(width: 10),
+                          ],
+                      ],
                     ),
-                  ],
-                  const SizedBox(height: 8),
+                  ),
                 ],
+                const SizedBox(height: 12),
+                Expanded(
+                  child: !anyHit
+                      ? ListView(children: [
+                          Padding(
+                            padding: const EdgeInsets.only(top: 30),
+                            child: Center(child: Text("Ningún jugador ni grupo coincide con \"${_q.trim()}\".", style: AppTypography.bodyMuted)),
+                          ),
+                        ])
+                      : ListView.builder(
+                          padding: const EdgeInsets.only(bottom: 24),
+                          itemCount: items.length,
+                          itemBuilder: (_, i) => items[i](),
+                        ),
+                ),
               ],
             );
           },
         );
       },
+    );
+  }
+}
+
+/// Un grupo en la barra de grupos: toca y salta a él. El tuyo con ★.
+class _GroupChip extends StatelessWidget {
+  final String label;
+  final bool mine;
+  final bool selected;
+  final VoidCallback onTap;
+  const _GroupChip({required this.label, required this.mine, required this.onTap, this.selected = false});
+
+  @override
+  Widget build(BuildContext context) {
+    // Regla de toda la app: elegido = celeste sólido; lo tuyo = lima (★).
+    final fg = selected ? AppColors.scorifyOnMint : (mine ? AppColors.scorifyButterfly : AppColors.scorifyText);
+    return Material(
+      color: selected ? AppColors.scorifyMint : AppColors.scorifyCardFill,
+      shape: StadiumBorder(side: BorderSide(color: selected ? AppColors.scorifyMint : (mine ? AppColors.scorifyButterfly : AppColors.scorifyHairline))),
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const StadiumBorder(),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Center(
+            child: Text(
+              mine ? "★ $label" : label,
+              style: TextStyle(fontFamily: AppTypography.body, fontSize: 13, fontWeight: FontWeight.w700, color: fg),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -586,7 +822,7 @@ class _Segmented extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(color: AppColors.scorifyCardFill, borderRadius: BorderRadius.circular(Panel.buttonRadius)),
+      decoration: BoxDecoration(color: AppColors.scorifyCardFill, borderRadius: BorderRadius.circular(99)),
       child: Row(
         children: [
           for (final it in items)
@@ -800,7 +1036,7 @@ class _PagedMatchListState extends State<_PagedMatchList> {
           }
           return Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: _MatchCard(match: row as TournamentMatch),
+            child: TournamentMatchCard(match: row as TournamentMatch),
           );
         },
         ),

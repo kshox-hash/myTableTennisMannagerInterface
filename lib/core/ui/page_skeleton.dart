@@ -17,7 +17,10 @@ import "package:myttmi/core/ui/top_header.dart";
 class LoadingCurtain extends StatefulWidget {
   final Widget child;
   final Duration maxWait;
-  const LoadingCurtain({super.key, required this.child, this.maxWait = const Duration(seconds: 12)});
+  // Tope corto (antes 12 s): esperaba TODOS los pedidos en curso, también los
+  // de fondo (avisos, refrescos), y cada pantalla tardaba lo que el más lento.
+  // Pasado el tope entra la pantalla y cada bloque termina de cargar solo.
+  const LoadingCurtain({super.key, required this.child, this.maxWait = const Duration(milliseconds: 1200)});
 
   @override
   State<LoadingCurtain> createState() => _LoadingCurtainState();

@@ -71,6 +71,8 @@ class ClubCrest extends StatelessWidget {
                   _decode(url),
                   width: size,
                   height: size,
+                  // Decodificado chico (no el escudo completo para un ícono de 14 px).
+                  cacheHeight: (size * 3).round(),
                   fit: BoxFit.contain,
                   filterQuality: FilterQuality.medium,
                   gaplessPlayback: true,
@@ -80,6 +82,7 @@ class ClubCrest extends StatelessWidget {
                   url,
                   width: size,
                   height: size,
+                  cacheHeight: (size * 3).round(),
                   fit: BoxFit.contain,
                   filterQuality: FilterQuality.medium,
                   errorBuilder: (_, __, ___) => const SizedBox.shrink(),

@@ -1,3 +1,4 @@
+import "package:myttmi/features/shell/section_hubs.dart";
 import "package:flutter/material.dart";
 import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/constants/app_typography.dart";
@@ -109,9 +110,12 @@ class _FollowingScreenState extends State<FollowingScreen> {
                 else if (items == null)
                   const LoadingState()
                 else if (items.isEmpty)
-                  const EmptyState(
+                  EmptyState(
                     icon: Icons.notifications_none_rounded,
                     message: "Todavía no sigues ningún campeonato. Entra a uno y toca \"Seguir\" para recibir avisos de los grupos, la llave y los campeones.",
+                    actionLabel: "Ver campeonatos",
+                    // Pestaña "Todos" de Campeonatos.
+                    onAction: () => CompetitionsHub.segment.value = 0,
                   )
                 else
                   for (final f in items) ...[

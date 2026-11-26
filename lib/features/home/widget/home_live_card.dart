@@ -1,4 +1,5 @@
 import "package:flutter/material.dart";
+import "package:myttmi/routes/app_routes.dart";
 import "package:myttmi/core/ui/premium_motion.dart";
 import "package:myttmi/features/home/widget/home_v2.dart";
 import "package:myttmi/core/constants/app_colors.dart";
@@ -36,7 +37,14 @@ class _HomeLiveCardState extends State<HomeLiveCard> {
 
     // Misma tarjeta plana que el resto del Inicio (el título de sección
     // "EN VIVO" lo pone el Inicio arriba).
+    // Tocar la tarjeta abre la categoría (grupos, llave y quiénes siguen).
     return HomeCard(
+      onTap: () => Navigator.pushNamed(context, AppRoutes.myCategory, arguments: {
+        "tournamentId": s.idTournament,
+        "tournamentName": s.tournamentName,
+        "categoryId": s.idCategory,
+        "categoryLabel": s.categoryLabel,
+      }),
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

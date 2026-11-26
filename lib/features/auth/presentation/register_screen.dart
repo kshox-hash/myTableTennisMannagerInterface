@@ -1,4 +1,5 @@
 import "package:myttmi/core/ui/panel_style.dart";
+import "package:myttmi/core/ui/motion.dart";
 import "package:myttmi/features/auth/presentation/login_background.dart";
 import "package:myttmi/core/monitoring.dart";
 import "package:myttmi/features/shell/splash_gate.dart";
@@ -378,7 +379,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               : AppButton(label: "Crear cuenta", onPressed: _register),
                           const SizedBox(height: 12),
                           // Aviso de privacidad al registrarse (Google Play).
-                          GestureDetector(
+                          TapFeedback(
                             onTap: () => launchUrl(Uri.parse(AppConfig.privacyUrl), mode: LaunchMode.externalApplication),
                             child: Text.rich(
                               TextSpan(

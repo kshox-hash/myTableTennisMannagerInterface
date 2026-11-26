@@ -1,4 +1,5 @@
 import "package:flutter/material.dart";
+import "package:myttmi/core/ui/motion.dart";
 import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/constants/app_typography.dart";
 import "package:myttmi/core/ui/top_header.dart";
@@ -75,21 +76,27 @@ class _HubTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Control segmentado moderno: píldora de fondo y la elegida como una
+    // píldora más clara encima (sin línea abajo ni separadores).
     return Container(
-      decoration: BoxDecoration(color: AppColors.scorifyCardFill, border: Border.all(color: AppColors.scorifyHairline)),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: AppColors.isLight ? AppColors.scorifySurface3 : AppColors.scorifyCardFill,
+        borderRadius: BorderRadius.circular(99),
+      ),
       child: Row(
         children: [
           for (var i = 0; i < labels.length; i++) ...[
-            if (i > 0) Container(width: 1, height: 20, color: AppColors.scorifyHairline),
             Expanded(
-              child: InkWell(
+              child: TapFeedback(
                 onTap: () => onTap(i),
-                child: Container(
-                  height: 42,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  height: 38,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: i == selected ? AppColors.scorifySelected : Colors.transparent,
-                    border: i == selected ? Border(bottom: BorderSide(color: AppColors.scorifyMint, width: 2)) : null,
+                    color: i == selected ? (AppColors.isLight ? Colors.white : AppColors.scorifySurface3) : Colors.transparent,
+                    borderRadius: BorderRadius.circular(99),
                   ),
                   child: Text(
                     labels[i],

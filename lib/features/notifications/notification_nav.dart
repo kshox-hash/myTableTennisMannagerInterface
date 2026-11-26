@@ -15,7 +15,7 @@ void openNotification(NavigatorState nav, AppNotification n) {
     return;
   }
   // "Te toca arbitrar": directo a la pantalla para anotar.
-  if (n.type == "referee_assigned" && n.idMatch != null && n.matchType != null) {
+  if ((n.type == "referee_assigned" || n.type == "referee_on_table") && n.idMatch != null && n.matchType != null) {
     nav.push(CyberPageRoute(builder: (_) => RefereeScreen(matchType: n.matchType!, matchId: n.idMatch!)));
     return;
   }

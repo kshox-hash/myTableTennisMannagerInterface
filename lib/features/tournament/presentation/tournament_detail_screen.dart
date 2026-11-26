@@ -1,13 +1,14 @@
+import "package:myttmi/core/ui/section_label.dart";
+import "package:myttmi/core/ui/motion.dart";
+import "package:myttmi/core/helpers/search_text.dart";
 import "package:myttmi/core/monitoring.dart";
 import "package:myttmi/core/clubs/club_crests.dart";
-import "package:myttmi/core/ui/stagger_in.dart";
 import "package:myttmi/core/ui/user_avatar.dart";
 import "package:myttmi/core/ui/card_border.dart";
 import "package:myttmi/core/ui/panel_style.dart";
 import "package:url_launcher/url_launcher.dart";
 import "package:myttmi/core/ui/app_button.dart";
 import "package:flutter/material.dart";
-import "package:share_plus/share_plus.dart";
 import "package:myttmi/core/constants/app_config.dart";
 import "package:myttmi/core/ui/app_toast.dart";
 import "package:myttmi/core/constants/app_colors.dart";
@@ -16,7 +17,6 @@ import "package:myttmi/core/ui/confirm_dialog.dart";
 import "package:myttmi/core/ui/glass_card.dart";
 import "package:myttmi/core/ui/prism_background.dart";
 import "package:myttmi/core/ui/list_states.dart";
-import "package:myttmi/core/ui/top_header.dart";
 import "package:myttmi/features/player/api/player_api.dart";
 import "package:myttmi/features/player/models/player_category_view_model.dart";
 import "package:myttmi/features/tournament/api/tournament_api.dart";
@@ -96,10 +96,10 @@ class TournamentDetailScreen extends StatefulWidget {
 
 class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
   final TournamentApi api = TournamentApi();
-  final PlayerApi _playerApi = PlayerApi();
   late Tournament _tournament;
   List<TournamentParticipant> _participants = [];
-  bool _participantsLoaded = false;
+  // Se muestra al tiro con los datos que ya trae la lista (se refresca atrás).
+  bool _participantsLoaded = true;
   String? _subscribingId;
 
   /// Con más de estas categorías se muestran como filas compactas.
@@ -137,17 +137,15 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
     return null;
   }
 
-  // Trae el torneo fresco (cupos/inscritos al día) y la lista de inscritos.
+  // Trae el torneo fresco (cupos e inscritos al día). Ya no pide la lista
+  // completa de inscritos de todas las categorías: era lo que ponía lenta la
+  // pantalla y solo se usaba la cantidad, que ya viene en cada categoría.
   Future<void> _refresh() async {
     try {
-      final results = await Future.wait([
-        api.getTournamentById(_tournament.idTournament),
-        _playerApi.getTournamentParticipants(_tournament.idTournament),
-      ]);
+      final fresh = await api.getTournamentById(_tournament.idTournament);
       if (!mounted) return;
       setState(() {
-        _tournament = results[0] as Tournament;
-        _participants = results[1] as List<TournamentParticipant>;
+        _tournament = fresh;
         _participantsLoaded = true;
       });
     } catch (_) {
@@ -240,159 +238,463 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
     );
   }
 
+  // ── Como la web del jugador ───────────────────────────────────────────
+  // Muchas categorías (hasta 30): buscador y filtro para encontrar la tuya.
+  String _catQuery = "";
+  String _catPick = "all"; // all | mine | female | male | mixed
+
+  bool _available(TournamentCategory c) {
+    final open = !_tournament.isCancelled &&
+        ((c.phase == "enrollment" && c.status != "closed") || (c.phase == "groups" && c.status == "active"));
+    return c.isEnrolled || (open && c.ineligibleReason == null);
+  }
+
+  bool _matchesPick(TournamentCategory c) {
+    if (!matchesSearch("${c.categoryType} ${c.categoryRange} ${_gender(c.gender)}", _catQuery)) return false;
+    return switch (_catPick) {
+      "mine" => c.isEnrolled || c.ineligibleReason == null,
+      "female" => c.gender == "female",
+      "male" => c.gender == "male",
+      "mixed" => c.gender == "mixed",
+      _ => true,
+    };
+  }
+
+  static String _gender(String g) => switch (g) { "female" => "Damas", "male" => "Varones", "mixed" => "Mixto", _ => g };
+  static String _phase(String p) =>
+      switch (p) { "enrollment" => "Inscripciones", "groups" => "Fase de grupos", "bracket" => "Llave", "finished" => "Finalizada", _ => p };
+  static String _price(int p) => p > 0 ? _money(p) : "Gratis";
+  String? _ineligible(TournamentCategory c) => switch (c.ineligibleReason) {
+        "GENDER_MISMATCH" => c.gender == "female" ? "Solo para damas" : "Solo para varones",
+        "AGE_NOT_ELIGIBLE" => "No cumples el rango de edad",
+        "GENDER_REQUIRED" => "Falta tu género en el perfil",
+        "BIRTH_DATE_REQUIRED" => "Falta tu fecha de nacimiento en el perfil",
+        _ => null,
+      };
+  String? _when(TournamentCategory c, bool multiDay) {
+    final parts = <String>[];
+    if (multiDay && c.playDate != null) {
+      final d = DateTime.tryParse(c.playDate!);
+      if (d != null) parts.add("${_weekdays[d.weekday - 1].substring(0, 3)} ${d.day}");
+    }
+    if ((c.startTime ?? "").isNotEmpty) parts.add(c.startTime!);
+    return parts.isEmpty ? null : parts.join(" · ");
+  }
+
+
+  Widget _pill(String text, {required Color bg, required Color fg, VoidCallback? onTap, IconData? icon}) => TapFeedback(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (icon != null) ...[Icon(icon, size: 14, color: fg), const SizedBox(width: 4)],
+            Text(text, style: TextStyle(fontFamily: AppTypography.body, fontSize: 12, fontWeight: FontWeight.w700, color: fg)),
+          ]),
+        ),
+      );
+
+  Widget _card(List<Widget> rows) => Container(
+        decoration: BoxDecoration(color: AppColors.scorifyCardFill, border: Border.all(color: AppColors.scorifyHairline), borderRadius: BorderRadius.circular(Panel.radius), boxShadow: lightCardShadow),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) Divider(height: 1, thickness: 1, color: AppColors.scorifyHairline),
+            rows[i],
+          ],
+        ]),
+      );
+
+  Widget _mineRow(TournamentCategory c, bool multiDay) {
+    final when = _when(c, multiDay);
+    final (chip, color) = c.isPaid
+        ? ("Pagada", AppColors.scorifyButterfly)
+        : c.inscriptionPrice > 0
+            ? ("Pago pendiente", AppColors.scorifyPending)
+            : ("Gratis", AppColors.scorifyTextMuted);
+    return InkWell(
+      onTap: () => _goMyCategory(c),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text("${c.categoryType} ${c.categoryRange} · ${_gender(c.gender)}".replaceAll("  ", " "),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.scorifyText)),
+              const SizedBox(height: 2),
+              Text("${_phase(c.phase)}${when != null ? " · $when" : ""}",
+                  style: TextStyle(fontFamily: AppTypography.body, fontSize: 12, color: AppColors.scorifyTextMuted)),
+            ]),
+          ),
+          Text(chip, style: TextStyle(fontFamily: AppTypography.body, fontSize: 13, fontWeight: FontWeight.w600, color: color)),
+          const SizedBox(width: 6),
+          Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.scorifyTextMuted),
+        ]),
+      ),
+    );
+  }
+
+  void _openCategory(TournamentCategory c) => Navigator.pushNamed(context, AppRoutes.tournamentMatches, arguments: {
+        "tournamentId": _tournament.idTournament,
+        "tournamentName": _tournament.tournamentName,
+        "categoryId": c.idCategory,
+      });
+
+  /// ⋯ de una categoría: lo que no va a la vista (jugadores, anular).
+  Future<void> _categoryMenu(TournamentCategory c) async {
+    final canLeave = c.isEnrolled && c.phase == "enrollment";
+    Widget item(IconData icon, String label, VoidCallback onTap, {Color? color}) => ListTile(
+          leading: Icon(icon, color: color ?? AppColors.scorifyTextMuted),
+          title: Text(label,
+              style: TextStyle(fontFamily: AppTypography.body, fontSize: 15, fontWeight: FontWeight.w600, color: color ?? AppColors.scorifyText)),
+          onTap: () {
+            Navigator.pop(context);
+            onTap();
+          },
+        );
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Panel.sheetColor,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (_) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
+            child: Text("${c.categoryType} ${c.categoryRange} · ${_gender(c.gender)}".replaceAll("  ", " "),
+                style: TextStyle(fontFamily: AppTypography.display, fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.scorifyText)),
+          ),
+          item(Icons.people_outline_rounded, "Jugadores (${c.enrolledCount})", () => _go(AppRoutes.tournamentPlayers)),
+          if (c.isEnrolled) item(Icons.person_pin_outlined, "Mi categoría", () => _goMyCategory(c)),
+          if (canLeave) item(Icons.logout_rounded, "Anular inscripción", () => _unsubscribe(c), color: AppColors.scorifyNegative),
+          const SizedBox(height: 8),
+        ]),
+      ),
+    );
+  }
+
+  /// Una fila por categoría, limpia: nombre, inscritos y un solo estado a la
+  /// derecha. Tocarla abre sus partidos, llave y ranking; el resto va en ⋯.
+  /// Una categoría = UN botón grande (toda la fila abre sus grupos y llaves,
+  /// con flecha ›). Pensado para que se encuentre a la primera aunque haya
+  /// muchas y para gente mayor: letra grande, una sola acción por fila, el
+  /// estado en palabras y las no disponibles apagadas. "Inscribirme" es lo
+  /// único con color. (Antes: dos botones iguales por fila → 30 botones.)
+  Widget _catRow(TournamentCategory c, bool multiDay, bool showPrice) {
+    final t = _tournament;
+    final enrolled = c.isEnrolled;
+    final busy = _subscribingId == c.idCategory;
+    final open = !t.isCancelled &&
+        ((c.phase == "enrollment" && c.status != "closed") || (c.phase == "groups" && c.status == "active"));
+    final full = c.quotas != null && c.enrolledCount >= c.quotas!;
+    final reason = !enrolled && open ? _ineligible(c) : null;
+    final needsProfile = c.ineligibleReason == "GENDER_REQUIRED" || c.ineligibleReason == "BIRTH_DATE_REQUIRED";
+    final when = _when(c, multiDay);
+    final quota = c.quotas == null
+        ? "${c.enrolledCount} ${c.enrolledCount == 1 ? "inscrito" : "inscritos"}"
+        : "${c.enrolledCount} de ${c.quotas} cupos";
+    final canSubscribe = !enrolled && open && !full && !needsProfile && reason == null;
+    // No es para mí: se apaga para que resalten las que sí.
+    final dim = !enrolled && reason != null && !needsProfile;
+
+    // Estado en palabras, en su propia línea.
+    final (String statusText, Color statusColor, IconData statusIcon) = enrolled
+        ? ("Estás inscrito", AppColors.scorifyButterfly, Icons.check_circle_rounded)
+        : !open
+            ? (c.phase == "enrollment" ? "Inscripción cerrada" : _phase(c.phase), AppColors.scorifyTextMuted, Icons.schedule_rounded)
+            : full
+                ? ("Sin cupos", AppColors.scorifyNegative, Icons.block_rounded)
+                // Falta el perfil: lo dice UNA vez el aviso de arriba; repetido
+                // en amarillo en cada fila cargaba la pantalla.
+                : needsProfile
+                    ? ("Inscripciones abiertas", AppColors.scorifyMint, Icons.how_to_reg_rounded)
+                    : reason != null
+                        ? (reason, AppColors.scorifyTextMuted, Icons.info_outline_rounded)
+                        : ("Inscripciones abiertas", AppColors.scorifyMint, Icons.how_to_reg_rounded);
+
+    final genderIcon = switch (c.gender) {
+      "female" => Icons.female_rounded,
+      "male" => Icons.male_rounded,
+      _ => Icons.people_alt_rounded,
+    };
+
+    return InkWell(
+      onTap: () => _openCategory(c),
+      onLongPress: enrolled ? () => _categoryMenu(c) : null,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+        child: Row(children: [
+          Opacity(
+            opacity: dim ? 0.5 : 1,
+            child: Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: enrolled ? AppColors.scorifyButterfly : AppColors.scorifySurface3,
+                borderRadius: BorderRadius.circular(Panel.buttonRadius),
+              ),
+              child: Icon(genderIcon, size: 26, color: enrolled ? AppColors.scorifyOnButterfly : AppColors.scorifyMint),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Opacity(
+              opacity: dim ? 0.6 : 1,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text.rich(
+                    TextSpan(children: [
+                      TextSpan(text: _gender(c.gender)),
+                      if (showPrice)
+                        TextSpan(
+                            text: "  ${_price(c.inscriptionPrice)}",
+                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.scorifyTextMuted)),
+                    ]),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontFamily: AppTypography.display, fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.scorifyInk)),
+                const SizedBox(height: 2),
+                Text([quota, if (when != null) when].join(" · "),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.scorifyText)),
+                const SizedBox(height: 4),
+                Row(children: [
+                  Icon(statusIcon, size: 16, color: statusColor),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(statusText,
+                        maxLines: 2,
+                        style: TextStyle(fontFamily: AppTypography.body, fontSize: 13.5, fontWeight: FontWeight.w700, color: statusColor)),
+                  ),
+                ]),
+              ]),
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (canSubscribe)
+            TapFeedback(
+              onTap: busy ? null : () => _subscribe(c),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                decoration: BoxDecoration(gradient: AppColors.primaryButton, borderRadius: BorderRadius.circular(99)),
+                child: busy
+                    ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.scorifyOnButterfly))
+                    : Text("Inscribirme",
+                        style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.scorifyOnButterfly)),
+              ),
+            ),
+          if (enrolled)
+            IconButton(
+              onPressed: () => _categoryMenu(c),
+              icon: Icon(Icons.more_vert_rounded, size: 22, color: AppColors.scorifyTextMuted),
+              tooltip: "Más opciones",
+              visualDensity: VisualDensity.compact,
+            ),
+          Icon(Icons.chevron_right_rounded, size: 28, color: AppColors.scorifyTextMuted),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = _tournament;
-    final cats = t.categories;
-
-    final header = TopHeader(
-      title: t.isLeague ? "Liga" : "Campeonato",
-      actions: [
-        // Los campeonatos son privados: se suman jugadores
-        // compartiendo este link (abre la app si la tienen).
-        HeaderIconButton(
-          icon: Icons.ios_share_rounded,
-          onTap: () => SharePlus.instance.share(
-            ShareParams(
-              text: "${t.tournamentName}\n${AppConfig.webBaseUrl}/torneos/${t.idTournament}",
-              subject: t.tournamentName,
-            ),
-          ),
-        ),
-      ],
-    );
+    final multiDay = t.endDate != null && t.endDate != t.eventDate;
+    final mine = t.categories.where((c) => c.isEnrolled).toList();
+    final dateLabel = _formatWhenRange(t.eventDate, t.endDate, t.eventTime);
+    final place = [t.address, t.region].where((x) => (x ?? "").trim().isNotEmpty).join(" · ");
+    // Categorías agrupadas por nombre (Damas/Varones juntas), como la web.
+    final groups = <String, List<TournamentCategory>>{};
+    for (final c in t.categories.where(_matchesPick)) {
+      groups.putIfAbsent("${c.categoryType} ${c.categoryRange}".trim(), () => []).add(c);
+    }
+    final manyCats = t.categories.length > 6;
+    final info = TextStyle(fontFamily: AppTypography.body, fontSize: 14, color: AppColors.scorifyTextMuted);
 
     return Scaffold(
       backgroundColor: AppColors.scorifyBg,
       body: PrismBackground(
-        // Sin SafeArea arriba: la tarjeta con foto llega hasta el borde
-        // superior, detrás del encabezado (sin margen arriba ni a los lados).
         child: SafeArea(
           top: false,
-          child: ScrollingHeaderPage(
-              header: _participantsLoaded
-                  ? [_HeroCard(tournament: t, started: _started, anyOpen: _anyOpen, header: header)]
-                  : [
-                      SizedBox(height: MediaQuery.paddingOf(context).top + 16),
-                      Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: header),
-                      const SizedBox(height: 14),
-                    ],
-              // Primera carga: esqueleto en vez de los datos de la lista (cupos
-              // e inscritos viejos que después saltan).
-              body: !_participantsLoaded
-                      ? const LoadingState()
-                      : RefreshIndicator(
-                    color: AppColors.scorifyMint,
-                    onRefresh: _refresh,
-                    child: ListView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.only(top: 14, bottom: 24),
-                      children: staggerChildren([
-                        for (final w in <Widget>[
-                        // Seguir como visita: solo si no juega (el inscrito ya
-                        // recibe sus propios avisos) y el campeonato sigue en pie.
-                        if (!t.isCancelled && !cats.any((c) => c.isEnrolled)) ...[
-                          _FollowCard(tournamentId: t.idTournament),
-                          const SizedBox(height: 14),
-                        ],
-                        // Liga: la tabla y las fechas viven en su página (igual que en la web).
-                        if (t.isLeague) ...[
-                          _QuickLink(
-                            icon: Icons.leaderboard_rounded,
-                            label: "Ver tabla de la liga",
-                            onTap: () => launchUrl(
-                              Uri.parse("${AppConfig.webBaseUrl}/ligas/${t.idTournament}"),
-                              mode: LaunchMode.externalApplication,
+          child: !_participantsLoaded
+              ? const LoadingState()
+              : RefreshIndicator(
+                  color: AppColors.scorifyMint,
+                  onRefresh: _refresh,
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
+                    children: [
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TapFeedback(
+                          onTap: () => Navigator.maybePop(context),
+                          child: Text("‹ Campeonatos",
+                              style: TextStyle(fontFamily: AppTypography.body, fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.scorifyTextMuted)),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(t.tournamentName, style: AppTypography.h1.copyWith(fontSize: 24, height: 1.2)),
+                      const SizedBox(height: 8),
+                      if (dateLabel != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Row(children: [
+                            Icon(Icons.calendar_today_rounded, size: 15, color: AppColors.scorifyMint),
+                            const SizedBox(width: 6),
+                            Expanded(child: Text(dateLabel[0].toUpperCase() + dateLabel.substring(1), style: info)),
+                          ]),
+                        ),
+                      if (place.isNotEmpty)
+                        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Padding(padding: const EdgeInsets.only(top: 2), child: Icon(Icons.place_outlined, size: 15, color: AppColors.scorifyMint)),
+                          const SizedBox(width: 6),
+                          Expanded(child: Text(place, style: info)),
+                        ]),
+                      const SizedBox(height: 10),
+                      if ((t.contactPhone ?? "").trim().isNotEmpty)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: _pill("Escribir al organizador",
+                              icon: Icons.chat_rounded, bg: AppColors.scorifyInput, fg: AppColors.scorifyText, onTap: () => _whatsApp(context, t)),
+                        ),
+                      if (t.isLeague) ...[
+                        const SizedBox(height: 16),
+                        _QuickLink(
+                          icon: Icons.leaderboard_rounded,
+                          label: "Ver tabla de la liga",
+                          onTap: () => launchUrl(Uri.parse("${AppConfig.webBaseUrl}/ligas/${t.idTournament}"), mode: LaunchMode.externalApplication),
+                        ),
+                      ],
+                      if (mine.isNotEmpty) ...[
+                        const SizedBox(height: 22),
+                        WebSectionLabel("Mis inscripciones", icon: Icons.how_to_reg_rounded, count: mine.length),
+                        const SizedBox(height: 8),
+                        _card([for (final c in mine) _mineRow(c, multiDay)]),
+                      ],
+                      const SizedBox(height: 22),
+                      WebSectionLabel("Categorías", icon: Icons.emoji_events_outlined, count: t.categories.length),
+                      const SizedBox(height: 8),
+                      if (!t.isCancelled &&
+                          t.categories.any((c) => !c.isEnrolled && (c.ineligibleReason == "GENDER_REQUIRED" || c.ineligibleReason == "BIRTH_DATE_REQUIRED"))) ...[
+                        Container(
+                          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+                          decoration: BoxDecoration(
+                            color: AppColors.scorifyPending.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(Panel.radius),
+                          ),
+                          child: Row(children: [
+                            Icon(Icons.info_outline_rounded, size: 20, color: AppColors.scorifyPending),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text("Completa tu género y fecha de nacimiento para poder inscribirte.",
+                                  style: TextStyle(fontFamily: AppTypography.body, fontSize: 13, height: 1.35, color: AppColors.scorifyText)),
                             ),
-                          ),
-                          const SizedBox(height: 14),
-                        ],
-                        if (_started) ...[
-                          Row(
-                            children: [
-                              Expanded(child: _QuickLink(icon: Icons.sports_tennis_rounded, label: "Partidos", onTap: () => _go(AppRoutes.tournamentMatches))),
-                              const SizedBox(width: 10),
-                              Expanded(child: _QuickLink(icon: Icons.people_alt_rounded, label: "Jugadores", onTap: () => _go(AppRoutes.tournamentPlayers))),
-                            ],
-                          ),
-                        ] else if (!t.isCancelled)
-                          _NoticeBanner(
-                            text: _anyOpen
-                                ? "Inscripciones abiertas. Los grupos, partidos y mesas aparecen cuando el organizador cierre las inscripciones."
-                                : "Inscripciones cerradas. Los grupos, partidos y mesas aparecen cuando el organizador arme los grupos.",
-                          ),
-                        const SizedBox(height: 20),
-                        const _SectionLabel("Categorías"),
+                            TextButton(
+                              onPressed: () => Navigator.pushNamed(context, AppRoutes.profile),
+                              child: Text("Completar",
+                                  style: TextStyle(fontFamily: AppTypography.body, fontSize: 13.5, fontWeight: FontWeight.w700, color: AppColors.scorifyMint)),
+                            ),
+                          ]),
+                        ),
                         const SizedBox(height: 12),
-                        if (cats.isEmpty)
-                          Text("Este campeonato no tiene categorías aún.", style: AppTypography.bodyMuted)
-                        // Muchas categorías: filtro + filas compactas que se
-                        // abren al tocarlas (una a la vez); las tuyas primero.
-                        else if (cats.length > _compactFrom) ...[
-                          if (cats.length > _filtersFrom) ...[
-                            _CategoryFilterBar(value: _catFilter, onChanged: (v) => setState(() => _catFilter = v)),
-                            const SizedBox(height: 12),
-                          ],
-                          if (_visibleCats(cats).isEmpty)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              child: Text("No hay categorías con este filtro.", style: AppTypography.bodyMuted),
-                            ),
-                          for (final c in _visibleCats(cats)) ...[
-                            if (_expandedCatId(cats) == c.idCategory) ...[
-                              _CategoryRow(
-                                category: c,
-                                enrolled: _participants.where((p) => p.idCategory == c.idCategory).length,
-                                cancelled: t.isCancelled,
-                                expanded: true,
-                                onTap: () => setState(() => _expandedId = ""),
+                      ],
+                      if (manyCats) ...[
+                        TextField(
+                          onChanged: (v) => setState(() => _catQuery = v),
+                          style: AppTypography.bodyText,
+                          decoration: InputDecoration(
+                            hintText: "Buscar categoría (ej. Sub 15, Master…)",
+                            hintStyle: AppTypography.bodyMuted,
+                            prefixIcon: Icon(Icons.search_rounded, color: AppColors.scorifyTextMuted),
+                            isDense: true,
+                            filled: true,
+                            fillColor: AppColors.scorifyInput,
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(99), borderSide: BorderSide.none),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(children: [
+                            for (final o in const [("all", "Todas"), ("mine", "Para mí"), ("female", "Damas"), ("male", "Varones"), ("mixed", "Mixto")])
+                              Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: TapFeedback(
+                                  onTap: () => setState(() => _catPick = o.$1),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+                                    decoration: BoxDecoration(
+                                      color: _catPick == o.$1 ? AppColors.scorifyMint : AppColors.scorifyInput,
+                                      borderRadius: BorderRadius.circular(99),
+                                    ),
+                                    child: Text(o.$2,
+                                        style: TextStyle(
+                                            fontFamily: AppTypography.body,
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: _catPick == o.$1 ? AppColors.scorifyOnMint : AppColors.scorifyTextMuted)),
+                                  ),
+                                ),
                               ),
-                              _CategoryCard(
-                                tournamentId: t.idTournament,
-                                category: c,
-                                tournamentCancelled: t.isCancelled,
-                                participants: _participants.where((p) => p.idCategory == c.idCategory).toList(),
-                                participantsLoaded: _participantsLoaded,
-                                subscribing: _subscribingId == c.idCategory,
-                                onSubscribe: () => _subscribe(c),
-                                onUnsubscribe: () => _unsubscribe(c),
-                                onOpen: () => _goMyCategory(c),
-                                onSeeAll: () => _go(AppRoutes.tournamentPlayers),
-                              ),
-                              const SizedBox(height: 8),
-                            ] else ...[
-                              _CategoryRow(
-                                category: c,
-                                enrolled: _participants.where((p) => p.idCategory == c.idCategory).length,
-                                cancelled: t.isCancelled,
-                                expanded: false,
-                                onTap: () => setState(() => _expandedId = c.idCategory),
-                              ),
-                              const SizedBox(height: 6),
-                            ],
-                          ],
-                        ]
-                        else
-                          for (final c in cats) ...[
-                            _CategoryCard(
-                              tournamentId: t.idTournament,
-                              category: c,
-                              tournamentCancelled: t.isCancelled,
-                              participants: _participants.where((p) => p.idCategory == c.idCategory).toList(),
-                              participantsLoaded: _participantsLoaded,
-                              subscribing: _subscribingId == c.idCategory,
-                              onSubscribe: () => _subscribe(c),
-                              onUnsubscribe: () => _unsubscribe(c),
-                              onOpen: () => _goMyCategory(c),
-                              onSeeAll: () => _go(AppRoutes.tournamentPlayers),
-                            ),
-                            const SizedBox(height: 12),
-                          ],
-                        ]) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: w),
-                      ]),
-                    ),
+                          ]),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      if (groups.isEmpty)
+                        Text(t.categories.isEmpty ? "Este campeonato no tiene categorías aún." : "No hay categorías con este filtro.", style: AppTypography.bodyMuted)
+                      else
+                        for (final g in groups.entries) ...[
+                          Builder(builder: (context) {
+                            final prices = g.value.map((c) => c.inscriptionPrice).toSet();
+                            return Container(
+                              decoration: BoxDecoration(color: AppColors.scorifyCardFill, border: Border.all(color: AppColors.scorifyHairline), borderRadius: BorderRadius.circular(Panel.radius), boxShadow: lightCardShadow),
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                                // Como la web: nombre y precio en texto simple, separados
+                                // del cuerpo por una línea fina (sin franja ni pastilla).
+                                // Encabezado: barrita celeste + nombre fuerte y el precio en chip sólido.
+                                Padding(
+                                  padding: EdgeInsets.fromLTRB(16, 14, 16, prices.length == 1 ? 4 : 12),
+                                  child: Row(children: [
+                                    Container(
+                                      width: 4,
+                                      height: 18,
+                                      decoration: BoxDecoration(color: AppColors.scorifyMint, borderRadius: BorderRadius.circular(2)),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(g.key,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(fontFamily: AppTypography.display, fontSize: 18.5, fontWeight: FontWeight.w800, color: AppColors.scorifyInk)),
+                                    ),
+                                  ]),
+                                ),
+                                // El precio como dato bajo el nombre (a la derecha se
+                                // confundía con el estado "No disponible" de las filas).
+                                if (prices.length == 1)
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(30, 0, 16, 12),
+                                    child: Row(children: [
+                                      Icon(Icons.confirmation_number_outlined, size: 14, color: AppColors.scorifyTextMuted),
+                                      const SizedBox(width: 5),
+                                      Text(prices.first > 0 ? "Inscripción ${_price(prices.first)}" : "Inscripción gratis",
+                                          style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.scorifyTextMuted)),
+                                    ]),
+                                ),
+                                for (var i = 0; i < g.value.length; i++) ...[
+                                  Divider(height: 1, thickness: 1, color: AppColors.scorifyHairline),
+                                  _catRow(g.value[i], multiDay, prices.length > 1),
+                                ],
+                              ]),
+                            );
+                          }),
+                          const SizedBox(height: 12),
+                        ],
+                    ],
                   ),
-          ),
+                ),
         ),
       ),
     );
@@ -668,7 +970,7 @@ class _CategoryCardState extends State<_CategoryCard> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text("CAMPEÓN", style: _meta.copyWith(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.4, color: gold)),
+                        Text("CAMPEÓN", style: _meta.copyWith(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.4, color: gold)),
                         const SizedBox(height: 2),
                         Text(champ.playerName,
                             maxLines: 1,
@@ -1120,7 +1422,7 @@ class _Kpi extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             label.toUpperCase(),
-            style: _meta.copyWith(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.1, color: AppColors.scorifyTextMuted),
+            style: _meta.copyWith(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.1, color: AppColors.scorifyTextMuted),
           ),
         ],
       ),
@@ -1139,7 +1441,7 @@ class _Fact extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label.toUpperCase(), style: _meta.copyWith(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.scorifyTextFaint)),
+          Text(label.toUpperCase(), style: _meta.copyWith(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.scorifyTextFaint)),
           const SizedBox(height: 2),
           Text(
             value,
@@ -1189,17 +1491,12 @@ class _QuickLink extends StatelessWidget {
               Container(
                 width: 42,
                 height: 42,
+                // Plano, sin brillo ni degradado (se veía recargado).
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [AppColors.scorifyMint.withValues(alpha: 0.28), AppColors.scorifyMintDark.withValues(alpha: 0.12)],
-                  ),
-                  border: Border.all(color: AppColors.scorifyMint.withValues(alpha: 0.5)),
-                  boxShadow: [BoxShadow(color: AppColors.scorifyMint.withValues(alpha: 0.25), blurRadius: 14)],
+                  color: AppColors.scorifyMint.withValues(alpha: 0.16),
                 ),
-                child: Icon(icon, color: Colors.white, size: 20),
+                child: Icon(icon, color: AppColors.scorifyMint, size: 20),
               ),
               const SizedBox(height: 8),
               Text(
@@ -1455,7 +1752,7 @@ class _CategoryRow extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             color: AppColors.scorifyMint.withValues(alpha: 0.18),
                             child: Text("Juegas",
-                                style: TextStyle(fontFamily: AppTypography.body, fontSize: 10, fontWeight: FontWeight.w800, color: AppColors.scorifyCyan)),
+                                style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.scorifyCyan)),
                           ),
                         ],
                       ],
@@ -1483,7 +1780,7 @@ class _CategoryRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(count, style: TextStyle(fontFamily: AppTypography.display, fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.scorifyInk)),
-                  Text("inscritos", style: _meta.copyWith(fontSize: 10, color: AppColors.scorifyTextFaint)),
+                  Text("inscritos", style: _meta.copyWith(fontSize: 11, color: AppColors.scorifyTextFaint)),
                 ],
               ),
               const SizedBox(width: 6),
@@ -1511,7 +1808,7 @@ class _CategoryFilterBar extends StatelessWidget {
   Widget build(BuildContext context) {
     const opts = {"all": "Todas", "female": "Damas", "male": "Varones", "open": "Abiertas"};
     return Container(
-      decoration: BoxDecoration(color: AppColors.scorifyCardFill, border: Border.all(color: AppColors.scorifyHairline)),
+      decoration: BoxDecoration(color: AppColors.scorifyCardFill, border: Border.all(color: AppColors.scorifyHairline), borderRadius: BorderRadius.circular(Panel.radius), boxShadow: lightCardShadow),
       child: Row(
         children: [
           for (final e in opts.entries) ...[
@@ -1544,7 +1841,6 @@ class _CategoryFilterBar extends StatelessWidget {
                             height: 2,
                             decoration: BoxDecoration(
                               color: AppColors.scorifyMint,
-                              boxShadow: [BoxShadow(color: AppColors.scorifyMint.withValues(alpha: 0.7), blurRadius: 8)],
                             ),
                           ),
                         ),

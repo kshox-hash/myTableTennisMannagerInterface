@@ -15,6 +15,8 @@ import 'package:myttmi/features/profile/api/profile_api.dart';
 import 'package:myttmi/features/profile/models/profile_model.dart';
 import 'package:myttmi/features/shell/tab_auto_refresh.dart';
 import 'package:myttmi/routes/app_routes.dart';
+import 'package:myttmi/core/ui/app_button.dart';
+import 'package:myttmi/features/shell/app_shell.dart';
 
 TextStyle get _muted => TextStyle(
   fontFamily: AppTypography.body,
@@ -266,6 +268,13 @@ class _StatsScreenState extends State<StatsScreen> with TabAutoRefreshMixin<Stat
                                 padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
                                 child: _MonthlyChart(matches: _recent, won: _won),
                               ),
+                              const SizedBox(height: 14),
+                              SectionCard(
+                                title: "Efectividad por mes",
+                                icon: Icons.show_chart_rounded,
+                                padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
+                                child: _WinRateLine(matches: _recent, won: _won),
+                              ),
                             ],
 
                             // ── Sets ──
@@ -273,7 +282,7 @@ class _StatsScreenState extends State<StatsScreen> with TabAutoRefreshMixin<Stat
                             SectionCard(
                               title: "Sets",
                               icon: Icons.scoreboard_rounded,
-                              trailing: sets == 0 ? null : PanelChip(label: "${(setRate * 100).round()}% ganados", color: AppColors.scorifyButterfly),
+                              trailing: sets == 0 ? null : Text("${(setRate * 100).round()}% ganados", style: TextStyle(fontFamily: AppTypography.body, fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.scorifyButterfly)),
                               padding: const EdgeInsets.all(16),
                               child: Column(
                                 children: [
@@ -332,7 +341,18 @@ class _StatsScreenState extends State<StatsScreen> with TabAutoRefreshMixin<Stat
                                     ),
                               padding: _recent.isEmpty ? const EdgeInsets.all(16) : const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
                               child: _recent.isEmpty
-                                  ? Text("Todavía no has jugado ningún partido.", style: _muted)
+                                  // Pantalla vacía con salida: qué hacer para que se llene.
+                                  ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                      Text("Todavía no has jugado ningún partido. Inscríbete en un campeonato para empezar.", style: _muted),
+                                      const SizedBox(height: 12),
+                                      AppButton(
+                                        label: "Buscar campeonatos",
+                                        icon: Icons.search_rounded,
+                                        height: 44,
+                                        expand: false,
+                                        onPressed: () => AppShellScope.of(context)?.switchTab(3, link: true),
+                                      ),
+                                    ])
                                   : Column(
                                       children: dividedRows([for (final m in _recent.take(5)) _RecentRow(match: m, myId: _myId ?? "")]),
                                     ),
@@ -484,6 +504,132 @@ class _LegendDot extends StatelessWidget {
 /// Barras por mes (los últimos 6, el actual a la derecha): ganados arriba,
 /// perdidos abajo, separados por 2 px. Arriba de cada barra, el total; al
 /// tocarla, el detalle.
+/// Efectividad (% de partidos ganados) de los últimos 6 meses, en línea:
+/// se ve si vienes subiendo o bajando. Los meses sin partidos no cortan la
+/// línea (se saltan).
+class _WinRateLine extends StatelessWidget {
+  final List<PlayerMatchHistoryItem> matches;
+  final bool Function(PlayerMatchHistoryItem) won;
+  const _WinRateLine({required this.matches, required this.won});
+
+  static const _months = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final buckets = [for (var i = 5; i >= 0; i--) DateTime(now.year, now.month - i)];
+    final w = List.filled(6, 0), t = List.filled(6, 0);
+    for (final m in matches) {
+      final d = DateTime.tryParse(m.playedAt ?? "")?.toLocal();
+      if (d == null) continue;
+      final i = buckets.indexWhere((b) => b.year == d.year && b.month == d.month);
+      if (i < 0) continue;
+      t[i]++;
+      if (won(m)) w[i]++;
+    }
+    final rates = [for (var i = 0; i < 6; i++) t[i] == 0 ? null : w[i] / t[i]];
+    return Column(
+      children: [
+        SizedBox(
+          height: 120,
+          child: CustomPaint(
+            size: Size.infinite,
+            painter: _WinRatePainter(
+              rates: rates,
+              line: AppColors.scorifyMint,
+              grid: AppColors.scorifyHairline,
+              label: AppColors.scorifyTextMuted,
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            for (var i = 0; i < 6; i++)
+              Expanded(
+                child: Text(
+                  _months[buckets[i].month - 1],
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: AppTypography.body,
+                    fontSize: 11,
+                    fontWeight: i == 5 ? FontWeight.w700 : FontWeight.w500,
+                    color: i == 5 ? AppColors.scorifyText : AppColors.scorifyTextMuted,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _WinRatePainter extends CustomPainter {
+  final List<double?> rates;
+  final Color line, grid, label;
+  _WinRatePainter({required this.rates, required this.line, required this.grid, required this.label});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const top = 14.0, bottom = 6.0;
+    final h = size.height - top - bottom;
+    final colW = size.width / rates.length;
+    double y(double r) => top + h * (1 - r);
+    // Líneas guía: 0 %, 50 %, 100 %.
+    final gp = Paint()
+      ..color = grid
+      ..strokeWidth = 1;
+    for (final r in [0.0, 0.5, 1.0]) {
+      canvas.drawLine(Offset(0, y(r)), Offset(size.width, y(r)), gp);
+    }
+    final pts = <Offset>[];
+    for (var i = 0; i < rates.length; i++) {
+      final r = rates[i];
+      if (r != null) pts.add(Offset(colW * i + colW / 2, y(r)));
+    }
+    if (pts.isEmpty) return;
+    // Relleno suave bajo la línea.
+    if (pts.length > 1) {
+      final fill = Path()..moveTo(pts.first.dx, y(0));
+      for (final p in pts) {
+        fill.lineTo(p.dx, p.dy);
+      }
+      fill
+        ..lineTo(pts.last.dx, y(0))
+        ..close();
+      canvas.drawPath(fill, Paint()..color = line.withValues(alpha: 0.12));
+      final path = Path()..moveTo(pts.first.dx, pts.first.dy);
+      for (final p in pts.skip(1)) {
+        path.lineTo(p.dx, p.dy);
+      }
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = line
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5
+          ..strokeJoin = StrokeJoin.round,
+      );
+    }
+    // Puntos con su %.
+    for (var i = 0; i < rates.length; i++) {
+      final r = rates[i];
+      if (r == null) continue;
+      final c = Offset(colW * i + colW / 2, y(r));
+      canvas.drawCircle(c, 4.5, Paint()..color = line);
+      final tp = TextPainter(
+        text: TextSpan(text: "${(r * 100).round()}%", style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: label)),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(c.dx - tp.width / 2, (c.dy - 16).clamp(0, size.height - tp.height)));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _WinRatePainter old) => old.rates.toString() != rates.toString() || old.line != line;
+}
+
 class _MonthlyChart extends StatelessWidget {
   final List<PlayerMatchHistoryItem> matches;
   final bool Function(PlayerMatchHistoryItem) won;

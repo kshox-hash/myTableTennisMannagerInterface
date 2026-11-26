@@ -38,41 +38,43 @@ class AppColors {
 
   static Color _p(int dark, int light) => Color(isLight ? light : dark);
 
-  static Color get scorifyBg => _p(0xFF060E12, 0xFFF7F7F8); // fondo base (mismos colores que la web)
+  static Color get scorifyBg => _p(0xFF060E12, 0xFFF7FBFD); // fondo base (mismos colores que la web)
   static Color get scorifyDeep => _p(0xFF11232B, 0xFFFFFFFF); // hojas, diálogos (opaco)
   static Color get scorifyNavbar => _p(0xFF020304, 0xFFFFFFFF); // barra inferior
-  static Color get scorifySurface2 => _p(0x0FFFFFFF, 0x0F000000); // bloques internos: velo
+  static Color get scorifySurface2 => _p(0xFF193139, 0xFFECECEE); // campos y bloques internos (surface2 de la web)
 
   // Acento principal: celeste de marca. Texto encima: scorifyOnMint.
-  static Color get scorifyMint => _p(0xFF00B3D6, 0xFF0088A6);
+  static Color get scorifyMint => _p(0xFF05B8DB, 0xFF007E9C);
   static Color get scorifyMintDark => _p(0xFF007A94, 0xFF006F88);
   static Color get scorifyCyan => _p(0xFF7FE0F5, 0xFF0AA2C4);
 
   // Bordes: casi invisibles, solo para separar cuando hace falta.
   static Color get scorifyCardBorder => _p(0xFF21404C, 0xFFE2E2E5);
-  static Color get scorifyCardBorderStrong => _p(0xFF2E5263, 0xFFD4D4D8);
+  static Color get scorifyCardBorderStrong => _p(0xFF2E5263, 0xFFB4C0CC);
 
   static Color get scorifyLive => _p(0xFFFF7A4D, 0xFFE0592A);
   static Color get scorifyOnLive => _p(0xFF2A0E04, 0xFFFFFFFF);
 
-  static Color get scorifyButterfly => _p(0xFFA6D32D, 0xFF5F9411);
+  static Color get scorifyButterfly => _p(0xFFA6D32D, 0xFF4C8100);
   static Color get scorifyOnButterfly => _p(0xFF16210A, 0xFFFFFFFF);
 
   static Color get scorifyText => _p(0xFFEEF4F7, 0xFF18181B);
   /// Texto más fuerte (títulos, cifras): blanco en oscuro, casi negro en claro.
   static Color get scorifyInk => _p(0xFFFFFFFF, 0xFF0B0B0D);
-  static Color get scorifyTextMuted => _p(0xFF98A4B2, 0xFF5E5E66);
-  static Color get scorifyTextFaint => _p(0xFF7D8B93, 0xFF8A8A93); // labels, timestamps
+  static Color get scorifyTextMuted => _p(0xFF9DA9B7, 0xFF5E5E66);
+  static Color get scorifyTextFaint => _p(0xFF89979F, 0xFF696972); // labels, timestamps
   static Color get scorifyOnMint => _p(0xFF03121B, 0xFFFFFFFF); // texto sobre el azul de marca
   static Color get scorifyNegative => _p(0xFFFF5C5C, 0xFFD33A3A);
   static Color get scorifyPending => _p(0xFFEAB308, 0xFFB8860B);
   static Color get scorifyBadge => _p(0xFFFF4D5E, 0xFFE5334A); // contador de notifs
-  static Color get scorifyCardFill => _p(0xFF11232B, 0xFFFFFFFF); // tarjeta sólida
+  static Color get scorifyCardFill => _p(0xFF11232B, 0xFFFFFFFF); // tarjeta sólida (surface de la web)
   static Color get scorifyInput => _p(0xFF193139, 0xFFECECEE); // campos de texto
+  static Color get scorifySurface3 => _p(0xFF24414C, 0xFFDFDFE2); // chips neutros, franjas (surface3 de la web)
+  static Color get scorifyAccent => _p(0xFF007A94, 0xFF00799A); // chip "default" de la web
   /// Títulos de sección ("MIS INSCRIPCIONES", "CATEGORÍAS"…).
-  static Color get scorifySection => _p(0xFF00B3D6, 0xFF0088A6);
+  static Color get scorifySection => _p(0xFF05B8DB, 0xFF007E9C);
   /// Separadores y filetes finos dentro de tarjetas.
-  static Color get scorifyHairline => _p(0xFF21404C, 0xFFE4E4E7);
+  static Color get scorifyHairline => _p(0xFF1F3139, 0xFFEDEDEE);
   /// Velo de "elegido" (fila o pestaña activa).
   static Color get scorifySelected => _p(0xFF193139, 0x0F0088A6);
 
@@ -82,23 +84,25 @@ class AppColors {
 
   /// Tarjeta principal (próximo partido): un paso más clara (o celeste muy suave en claro).
   static LinearGradient get featuredGradient {
-    final c = _p(0xFF193139, 0xFFF1F8FA);
+    final c = scorifyCardFill;
     return LinearGradient(colors: [c, c]);
   }
 
-  /// Fondo de la app (degradado diagonal).
+  /// Fondo de la app: el mismo de la web (.player-backdrop) — en oscuro,
+  /// marino casi negro con un brillo verde arriba a la izquierda y celeste
+  /// abajo a la derecha; en claro, celeste muy suave que se funde en blanco.
   static LinearGradient get appBackground => isLight
       ? const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          stops: [0, 0.35, 0.7],
+          begin: Alignment(-0.17, -1),
+          end: Alignment(0.17, 1),
           colors: [Color(0xFFDFF2FB), Color(0xFFF3FAFD), Color(0xFFFFFFFF)],
+          stops: [0, 0.35, 0.7],
         )
       : const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+          begin: Alignment(-0.34, -1),
+          end: Alignment(0.34, 1),
+          colors: [Color(0x420E6E4A), Color(0x120E6E4A), Color(0x00060E12), Color(0x120096B2), Color(0x2E0096B2)],
           stops: [0, 0.3, 0.55, 0.82, 1],
-          colors: [Color(0xFF08271F), Color(0xFF071516), Color(0xFF060E12), Color(0xFF06181D), Color(0xFF05272F)],
         );
 
   /// Login (portada): siempre oscuro, va sobre la foto del jugador.

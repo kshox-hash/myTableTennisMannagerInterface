@@ -123,25 +123,45 @@ Future<({T value})?> showOptionsSheet<T>(
     context: context,
     backgroundColor: Panel.sheetColor,
     shape: Panel.sheetShape,
+    // Con muchas categorías la lista se desplaza (antes se salía de la
+    // pantalla: "BOTTOM OVERFLOWED"); como mucho ocupa el 80 % del alto.
+    isScrollControlled: true,
     builder: (sheet) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          PanelTitleBar(title: title),
-          const SizedBox(height: 6),
-          for (final o in options)
-            ListTile(
-              title: Text(o.label,
-                  style: TextStyle(
-                    color: AppColors.scorifyText,
-                    fontWeight: o.value == selected ? FontWeight.w700 : FontWeight.w500,
-                  )),
-              trailing: o.value == selected ? Icon(Icons.check_rounded, color: AppColors.scorifyMint) : null,
-              onTap: () => Navigator.pop(sheet, (value: o.value)),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheet).height * 0.8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: PanelTitleBar(title: title),
             ),
-          const SizedBox(height: 8),
-        ],
+            const SizedBox(height: 6),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.only(bottom: 8),
+                children: [
+                  for (final o in options)
+                    ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+                      selected: o.value == selected,
+                      selectedTileColor: AppColors.scorifySelected,
+                      title: Text(o.label,
+                          style: TextStyle(
+                            fontSize: 16,
+                            color: AppColors.scorifyText,
+                            fontWeight: o.value == selected ? FontWeight.w700 : FontWeight.w500,
+                          )),
+                      trailing: o.value == selected ? Icon(Icons.check_rounded, color: AppColors.scorifyMint) : null,
+                      onTap: () => Navigator.pop(sheet, (value: o.value)),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     ),
   );

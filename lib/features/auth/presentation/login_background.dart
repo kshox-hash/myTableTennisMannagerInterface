@@ -26,7 +26,7 @@ class LoginBackground extends StatelessWidget {
             filterQuality: FilterQuality.medium,
             gaplessPlayback: true,
           ),
-          AshParticles(color: ash, count: 45, strong: light, seed: 7),
+          AshParticles(color: ash, count: light ? 120 : 45, strong: light, seed: 7),
           // El jugador de cuerpo entero, apoyado abajo; arriba queda espacio
           // para el logo (la cabeza va justo debajo de la bajada).
           LayoutBuilder(
@@ -44,7 +44,7 @@ class LoginBackground extends StatelessWidget {
               ),
             ),
           ),
-          AshParticles(color: ash, count: 30, strong: light, seed: 23),
+          AshParticles(color: ash, count: light ? 80 : 30, strong: light, seed: 23),
           // Limpio arriba, más denso abajo (donde va el formulario).
           DecoratedBox(
             decoration: BoxDecoration(

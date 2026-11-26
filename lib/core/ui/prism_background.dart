@@ -54,17 +54,6 @@ class PrismBackground extends StatelessWidget {
               gradient: AppColors.appBackground,
             ),
           ),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: const Alignment(0, -1.15),
-                radius: 1.0,
-                colors: AppColors.isLight
-                    ? const [Color(0x000088A6), Color(0x000088A6)]
-                    : const [Color(0x0F00B3D6), Color(0x0000B3D6)],
-              ),
-            ),
-          ),
           RepaintBoundary(child: child),
         ],
       ),

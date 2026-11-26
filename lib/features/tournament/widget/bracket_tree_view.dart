@@ -354,7 +354,7 @@ class _LinesPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     for (final line in lines) {
       final paint = Paint()
-        ..color = line.decided ? AppColors.scorifyMint : const Color(0xFF1A2C3A)
+        ..color = line.decided ? AppColors.scorifyMint : (AppColors.isLight ? AppColors.scorifyCardBorder : const Color(0xFF1A2C3A))
         ..strokeWidth = line.decided ? 2.25 : 1.5
         ..strokeJoin = StrokeJoin.round
         ..strokeCap = StrokeCap.round
@@ -421,7 +421,7 @@ class _MatchBox extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(Panel.radius),
             child: ColoredBox(
-              color: const Color(0xEB102230),
+              color: AppColors.isLight ? AppColors.scorifyCardFill : const Color(0xEB102230),
               child: Column(
                 children: [
                   byePlayer1 || match.player1Id.isEmpty
@@ -521,7 +521,7 @@ class _PlayerRow extends StatelessWidget {
         height: 46,
         padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
-          color: highlighted ? AppColors.scorifyMint : (tinted ? Colors.black.withValues(alpha: 0.15) : null),
+          color: highlighted ? AppColors.scorifyMint : (tinted ? (AppColors.isLight ? AppColors.scorifyInput : Colors.black.withValues(alpha: 0.15)) : null),
         ),
         child: Row(
           children: [
@@ -574,7 +574,7 @@ class _PlayerRow extends StatelessWidget {
                       crestSize: 12,
                       style: TextStyle(
                         fontFamily: AppTypography.body,
-                        fontSize: 10.5,
+                        fontSize: 11,
                         color: highlighted ? AppColors.scorifyOnMint : AppColors.scorifyTextMuted,
                       ),
                     ),

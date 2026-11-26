@@ -91,3 +91,49 @@ class _PressScaleState extends State<PressScale> {
     );
   }
 }
+
+/// Reemplazo de GestureDetector(onTap:) para todo lo que se toca y no es un
+/// AppButton ni un InkWell: al apretar se achica un poco y se aclara, con una
+/// vibración corta. Así cada botón responde al dedo (antes no pasaba nada
+/// visible hasta que cambiaba la pantalla).
+class TapFeedback extends StatefulWidget {
+  final VoidCallback? onTap;
+  final Widget child;
+  final HitTestBehavior? behavior;
+  const TapFeedback({super.key, required this.onTap, required this.child, this.behavior});
+
+  @override
+  State<TapFeedback> createState() => _TapFeedbackState();
+}
+
+class _TapFeedbackState extends State<TapFeedback> {
+  bool _down = false;
+
+  void _set(bool v) {
+    if (_down != v) setState(() => _down = v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.onTap == null) return widget.child;
+    return GestureDetector(
+      behavior: widget.behavior,
+      onTapDown: (_) {
+        HapticFeedback.selectionClick();
+        _set(true);
+      },
+      onTapUp: (_) => _set(false),
+      onTapCancel: () => _set(false),
+      onTap: widget.onTap,
+      child: AnimatedOpacity(
+        opacity: _down ? 0.72 : 1,
+        duration: const Duration(milliseconds: 90),
+        child: AnimatedScale(
+          scale: _down ? 0.96 : 1,
+          duration: const Duration(milliseconds: 90),
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+}

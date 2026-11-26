@@ -123,6 +123,6 @@ class GlassCard extends StatelessWidget {
         child: onTap == null ? fill : InkWell(onTap: onTap, child: fill),
       ),
     );
-    return PressScale(enabled: onTap != null, child: square ? box : CardBorder(radius: _radius, child: box));
+    return PressScale(enabled: onTap != null, child: CardBorder(radius: square ? 0 : _radius, child: box));
   }
 }

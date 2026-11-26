@@ -24,6 +24,9 @@ import 'package:myttmi/features/home/presentation/home_screen.dart';
 import 'package:myttmi/features/ranking/presentation/ranking_screen.dart';
 import "package:myttmi/features/player/presentation/celebration_dialog.dart";
 import 'package:myttmi/routes/cyber_page_route.dart';
+import "package:myttmi/core/ui/web_top_bar.dart";
+import "package:myttmi/features/notifications/presentation/notifications_screen.dart";
+import "package:myttmi/core/ui/side_panel_route.dart";
 
 /// Shell de navegación persistente: Inicio/Calendario/Mi rendimiento/
 /// Campeonatos viven como pestañas de un mismo IndexedStack en vez de pushes
@@ -73,7 +76,8 @@ class _AppShellState extends State<AppShell>
   // un solo widget: el IndexedStack se apaga, en el punto más bajo se
   // cambia el índice (no se ve, así que no hay salto brusco) y se vuelve
   // a encender — en vez de un cambio instantáneo sin transición.
-  static const _pulseDuration = Duration(milliseconds: 420);
+  // Cambio de pestaña más ágil (antes 420 ms).
+  static const _pulseDuration = Duration(milliseconds: 260);
   late final AnimationController _pulse = AnimationController(
     vsync: this,
     duration: _pulseDuration,
@@ -197,6 +201,7 @@ class _AppShellState extends State<AppShell>
       message: "¿Quieres cerrar sesión y volver al inicio de sesión?",
       confirmLabel: "Cerrar sesión",
       danger: true,
+      icon: Icons.logout_rounded,
     );
     if (!ok) return;
     await PushService.unregister();
@@ -294,12 +299,29 @@ class _AppShellState extends State<AppShell>
       backgroundColor: AppColors.scorifyBg,
       // Secciones en la barra de abajo; el menú (☰) queda para lo que no
       // es una sección: arbitrar, ajustes y cerrar sesión.
+      // Menú como la web: tu cuenta, las secciones (la actual marcada) y Mi perfil.
       drawer: AppDrawer(
+        onAccount: _openProfile,
         main: [
-          DrawerItem(Icons.person_rounded, "Mi perfil", _openProfile),
-          DrawerItem(Icons.settings_rounded, "Ajustes", _openSettings),
+          DrawerItem(Icons.home_outlined, "Inicio", () => _switchTab(0), selected: _index == 0),
+          DrawerItem(Icons.emoji_events_outlined, "Campeonatos", () => _switchTab(3), selected: _index == 3),
+          DrawerItem(Icons.bar_chart_rounded, "Ranking", () => _switchTab(4), selected: _index == 4),
+          DrawerItem(Icons.trending_up_rounded, "Mi juego", () => _switchTab(2), selected: _index == 2),
+          DrawerItem(Icons.person_outline_rounded, "Mi perfil", _openProfile),
         ],
-        more: const [],
+        more: [
+          // Modo claro / oscuro (la campana de notificaciones quedó arriba a la derecha).
+          DrawerItem(
+            AppColors.isLight ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
+            AppColors.isLight ? "Modo oscuro" : "Modo claro",
+            () => AppColors.setLight(!AppColors.isLight),
+          ),
+          // Arbitrar a mano: escanear el QR que muestra el organizador.
+          DrawerItem(Icons.qr_code_scanner_rounded, "Arbitrar con QR",
+              () => _tabNav.currentState?.push(CyberPageRoute(builder: (_) => const RefereeScanScreen()))),
+        ],
+        // Ajustes abajo, junto a "Cerrar sesión".
+        bottom: [DrawerItem(Icons.settings_rounded, "Ajustes", _openSettings)],
         onLogout: _logout,
       ),
       bottomNavigationBar: EFBottomNav(
@@ -314,12 +336,20 @@ class _AppShellState extends State<AppShell>
       ),
       body: PrismBackground(
         // Inicio tiene su propio fondo; el resto de las pestañas, el general.
-        asset: _index == 0 ? PrismBackground.homeAsset : null,
+        asset: null, // sin foto: fondo liso como la web
         // El Inicio con el fondo "normal"; las demás pestañas, más oscuro.
         bright: _index == 0,
         // Campeonatos (a donde lleva "Tu próximo desafío"): sin foto, degradado cobalto.
-        gradientOnly: _index == 0 || _index == 3,
-        child: SafeArea(
+        gradientOnly: true,
+        // Barra de arriba fija: ☰ · logo MYTTM · campana.
+        child: Column(children: [
+          WebTopBar(
+            onMenu: () => _scaffoldKey.currentState?.openDrawer(),
+            onNotifications: () => Navigator.of(context, rootNavigator: true).push(SidePanelRoute(child: const NotificationsScreen())),
+            topInset: MediaQuery.of(context).padding.top,
+          ),
+          Expanded(child: SafeArea(
+          top: false,
           child: FadeTransition(
             opacity: opacity,
             // La pestaña que se va sube un poco al apagarse; la que entra
@@ -364,7 +394,8 @@ class _AppShellState extends State<AppShell>
               ),
             ),
           ),
-        ),
+        )),
+        ]),
       ),
     ),
     );

@@ -1,3 +1,4 @@
+import "package:myttmi/features/shell/app_shell.dart";
 import "package:myttmi/core/ui/panel_style.dart";
 import "package:flutter/material.dart";
 import "package:myttmi/core/constants/app_colors.dart";
@@ -72,7 +73,12 @@ class _MyMatchesScreenState extends State<MyMatchesScreen> {
                       final played = all.where((m) => m.winnerId != null).toList()
                         ..sort((a, b) => (b.playedAt ?? "").compareTo(a.playedAt ?? ""));
                       if (all.isEmpty) {
-                        return const EmptyState(icon: Icons.sports_tennis_rounded, message: "No tienes partidos en tus campeonatos en curso.");
+                        return EmptyState(
+                          icon: Icons.sports_tennis_rounded,
+                          message: "No tienes partidos en tus campeonatos en curso.",
+                          actionLabel: "Buscar campeonatos",
+                          onAction: () => AppShellScope.of(context)?.switchTab(3, link: true),
+                        );
                       }
                       return RefreshIndicator(
                         color: AppColors.scorifyMint,

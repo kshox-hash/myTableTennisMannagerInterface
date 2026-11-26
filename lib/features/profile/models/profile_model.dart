@@ -13,6 +13,20 @@ class UserProfile {
   final String? country;
   /// Foto subida por el jugador (null = usar el avatar generado).
   final String? avatarUrl;
+  /// "right-handed" | "left-handed" (como la web).
+  final String? dominantHand;
+  /// smooth | short_pips | medium_pips | long_pips | antispin
+  final String? forehandRubber;
+  final String? backhandRubber;
+
+  static const handLabels = {"right-handed": "Diestro", "left-handed": "Zurdo"};
+  static const rubberLabels = {
+    "smooth": "Lisa",
+    "short_pips": "Poro corto",
+    "medium_pips": "Poro medio",
+    "long_pips": "Poro largo",
+    "antispin": "Antitop",
+  };
 
   UserProfile({
     required this.idUser,
@@ -26,6 +40,9 @@ class UserProfile {
     this.birthDate,
     this.country,
     this.avatarUrl,
+    this.dominantHand,
+    this.forehandRubber,
+    this.backhandRubber,
   });
 
   String get displayName {
@@ -61,6 +78,9 @@ class UserProfile {
       birthDate: parseDate(json["birth_date"]),
       country: json["country"] as String?,
       avatarUrl: json["avatar_url"] as String?,
+      dominantHand: json["dominant_hand"] as String?,
+      forehandRubber: json["forehand_rubber"] as String?,
+      backhandRubber: json["backhand_rubber"] as String?,
     );
   }
 }

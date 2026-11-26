@@ -6,6 +6,7 @@ import "package:myttmi/core/ui/app_toast.dart";
 import "package:myttmi/features/tournament/api/tournament_api.dart";
 import "package:myttmi/features/tournament/presentation/tournament_detail_screen.dart";
 import "package:myttmi/routes/cyber_page_route.dart";
+import "package:myttmi/routes/app_routes.dart";
 
 /// Links de campeonato compartidos (https://www.myttm.cl/torneos/<id>).
 ///
@@ -24,6 +25,8 @@ class DeepLinks {
   static BuildContext? get overlayContext => navigatorKey.currentState?.overlay?.context;
 
   static String? _pendingTournamentId;
+  // Link de un partido (/torneos/partidos/<tipo>/<id>): se abre su detalle.
+  static (String, String)? _pendingMatch;
   static bool _shellReady = false;
   static StreamSubscription<Uri>? _sub;
 
@@ -34,6 +37,15 @@ class DeepLinks {
   }
 
   static void _handle(Uri uri) {
+    final match = matchFrom(uri);
+    if (match != null) {
+      if (_shellReady) {
+        _openMatch(match);
+      } else {
+        _pendingMatch = match;
+      }
+      return;
+    }
     final id = tournamentIdFrom(uri);
     if (id == null) return;
     if (_shellReady) {
@@ -44,16 +56,31 @@ class DeepLinks {
   }
 
   /// /torneos/<id> y sus subrutas (/torneos/<id>/categorias/...) llevan al
-  /// campeonato. /torneos/partidos/... es un partido suelto: no se abre.
+  /// campeonato. /torneos/partidos/... es un partido suelto (ver matchFrom).
   static String? tournamentIdFrom(Uri uri) {
     final s = uri.pathSegments.where((p) => p.isNotEmpty).toList();
     if (s.length < 2 || s[0] != "torneos" || s[1] == "partidos") return null;
     return s[1];
   }
 
+  /// `/torneos/partidos/{group|bracket}/{id}`: un partido compartido.
+  static (String, String)? matchFrom(Uri uri) {
+    final s = uri.pathSegments.where((p) => p.isNotEmpty).toList();
+    if (s.length < 4 || s[0] != "torneos" || s[1] != "partidos") return null;
+    if (s[2] != "group" && s[2] != "bracket") return null;
+    return (s[2], s[3]);
+  }
+
+  static void _openMatch((String, String) m) {
+    navigatorKey.currentState?.pushNamed(AppRoutes.matchDetail, arguments: {"matchType": m.$1, "matchId": m.$2});
+  }
+
   /// AppShell montado (hay sesión): abre el campeonato pendiente, si hay.
   static void shellReady() {
     _shellReady = true;
+    final m = _pendingMatch;
+    _pendingMatch = null;
+    if (m != null) _openMatch(m);
     final id = _pendingTournamentId;
     _pendingTournamentId = null;
     if (id != null) _open(id);

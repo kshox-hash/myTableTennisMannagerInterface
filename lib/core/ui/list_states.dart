@@ -1,3 +1,4 @@
+import 'app_button.dart';
 import 'package:myttmi/core/ui/panel_style.dart';
 import 'package:myttmi/core/helpers/friendly_error.dart';
 import 'package:flutter/material.dart';
@@ -74,8 +75,11 @@ class _LoadingStateState extends State<LoadingState> with SingleTickerProviderSt
 class EmptyState extends StatelessWidget {
   final IconData icon;
   final String message;
+  /// Botón para salir de la pantalla vacía (p. ej. "Buscar campeonatos").
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
-  const EmptyState({super.key, this.icon = Icons.inbox_rounded, required this.message});
+  const EmptyState({super.key, this.icon = Icons.inbox_rounded, required this.message, this.actionLabel, this.onAction});
 
   @override
   Widget build(BuildContext context) {
@@ -93,6 +97,10 @@ class EmptyState extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           Text(message, textAlign: TextAlign.center, style: AppTypography.bodyMuted.copyWith(height: 1.4)),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: 16),
+            AppButton(label: actionLabel!, onPressed: onAction, height: 44, expand: false),
+          ],
         ],
       ),
     );

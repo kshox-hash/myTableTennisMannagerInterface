@@ -1,9 +1,5 @@
-import "package:myttmi/core/ui/theme_toggle.dart";
 import 'package:myttmi/core/ui/panel_style.dart';
 import 'package:flutter/material.dart';
-import 'package:myttmi/features/notifications/presentation/notifications_screen.dart';
-import 'package:myttmi/core/ui/side_panel_route.dart';
-import 'package:myttmi/features/notifications/notification_popups.dart';
 import 'package:myttmi/features/shell/app_shell.dart';
 import 'package:myttmi/core/constants/app_colors.dart';
 import 'package:myttmi/core/constants/app_typography.dart';
@@ -39,12 +35,11 @@ class TopHeader extends StatelessWidget {
     // menú — igual que una pantalla empujada. Desde el menú no hay flecha.
     final returnTab = onBack == null && !showBack ? shell?.returnTab : null;
     final back = onBack ?? (returnTab != null ? () => shell!.switchTab(returnTab) : null);
+    // Secciones principales: como la web, el título grande de la página (el
+    // menú, el logo, ☀/🌙 y la campana van en la barra fija de arriba).
+    final main = back == null && !showBack && shell?.openMenu != null;
     return Row(
       children: [
-        if (back == null && !showBack && shell?.openMenu != null) ...[
-          HeaderIconButton(icon: Icons.menu_rounded, onTap: shell!.openMenu!),
-          const SizedBox(width: 12),
-        ],
         if (back != null || (showBack && Navigator.canPop(context))) ...[
           BackCircleButton(onTap: back ?? () => Navigator.pop(context)),
           const SizedBox(width: 12),
@@ -54,14 +49,17 @@ class TopHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.h1),
-              if (subtitle != null) ...[
-                const SizedBox(height: 2),
-                Text(
-                  subtitle!,
+              Text(title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTypography.bodyMuted.copyWith(fontSize: 11),
+                  style: main ? AppTypography.h1.copyWith(fontSize: 27, height: 1.2) : AppTypography.h1),
+              if (subtitle != null) ...[
+                SizedBox(height: main ? 4 : 2),
+                Text(
+                  subtitle!,
+                  maxLines: main ? 2 : 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.bodyMuted.copyWith(fontSize: main ? 14 : 11),
                 ),
               ],
             ],
@@ -70,38 +68,6 @@ class TopHeader extends StatelessWidget {
         if (actions != null) ...[
           const SizedBox(width: 10),
           ...actions!,
-        ],
-        // Secciones principales: ☀/🌙 y la campana, igual que en el Inicio.
-        if (onBack == null && !showBack && shell?.openMenu != null) ...[
-          const SizedBox(width: 10),
-          const ThemeToggleButton(),
-          const SizedBox(width: 8),
-          ValueListenableBuilder<int>(
-            valueListenable: NotificationPopups.unread,
-            builder: (context, unread, _) => Stack(
-              clipBehavior: Clip.none,
-              children: [
-                HeaderIconButton(
-                  icon: Icons.notifications_none_rounded,
-                  onTap: () => Navigator.push(context, SidePanelRoute(child: const NotificationsScreen())),
-                ),
-                if (unread > 0)
-                  Positioned(
-                    right: -3,
-                    top: -3,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                      decoration: BoxDecoration(color: AppColors.scorifyBadge, borderRadius: BorderRadius.circular(99)),
-                      child: Text(unread > 9 ? "9+" : "$unread",
-                          style: const TextStyle(fontFamily: AppTypography.body, fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white)),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          // Tu foto: abre tu perfil (antes estaba en el menú lateral).
-          const SizedBox(width: 8),
-          const MyAvatarButton(),
         ],
       ],
     );

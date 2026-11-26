@@ -14,6 +14,7 @@ import "package:myttmi/core/ui/panel_style.dart";
 import "package:myttmi/core/ui/section_card.dart";
 import "package:myttmi/core/ui/user_avatar.dart";
 import "package:myttmi/features/home/widget/home_layout.dart";
+import "package:myttmi/core/ui/section_label.dart";
 
 /// Inicio (diseño nuevo): perfil en una fila, próximo partido destacado,
 /// rendimiento con anillo, racha actual y últimos resultados.
@@ -89,9 +90,11 @@ class _HomeCardState extends State<HomeCard> {
     return AnimatedScale(
       scale: _down ? 0.98 : 1,
       duration: const Duration(milliseconds: 110),
-      // Plano: color liso, sin sombra ni filo de luz.
-      child: Material(
+      // Plano en oscuro; en claro con la sombra suave de la web.
+      child: CardBorder(child: Material(
         color: _solidCard,
+        borderRadius: BorderRadius.circular(Panel.radius),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: widget.onTap,
           onTapDown: (_) => _press(true),
@@ -99,7 +102,7 @@ class _HomeCardState extends State<HomeCard> {
           onTapCancel: () => _press(false),
           child: Padding(padding: widget.padding, child: widget.child),
         ),
-      ),
+      ),)
     );
   }
 }
@@ -453,7 +456,7 @@ class HomeMatchCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 14, 12, 0),
             child: Row(
               children: [
-                Expanded(child: Text("PRÓXIMO PARTIDO", style: _t(11, w: FontWeight.w800, c: AppColors.scorifySection, ls: 1.3))),
+                Expanded(child: Text(tableNumber != null ? "A LA MESA" : "PRÓXIMO PARTIDO", style: _t(11, w: FontWeight.w800, c: AppColors.scorifySection, ls: 1.3))),
                 _LiveStatus(startsAt: startsAt, tableNumber: tableNumber),
               ],
             ),
@@ -507,13 +510,13 @@ class HomeMatchCard extends StatelessWidget {
                 // Datos en limpio: fecha y mesa lado a lado; el lugar en una línea.
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  color: AppColors.scorifySurface2,
+                  decoration: BoxDecoration(color: AppColors.scorifySurface2, borderRadius: BorderRadius.circular(Panel.buttonRadius)),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          Expanded(child: cell("FECHA", when.replaceAll("\n", " · "))),
+                          Expanded(child: cell("FECHA", tableNumber != null ? "Ahora" : when.replaceAll("\n", " · "))),
                           const SizedBox(width: 12),
                           Expanded(child: cell("MESA", table)),
                         ],
@@ -1594,7 +1597,7 @@ class HomeHeroText extends StatelessWidget {
   Widget build(BuildContext context) {
     const shadow = [Shadow(color: Color(0xCC000000), blurRadius: 14)];
     final parts = greeting.replaceAll(" 👋", "").split(", ");
-    return GestureDetector(
+    return TapFeedback(
       onTap: onGreeting,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1943,6 +1946,8 @@ class HomeSearchButton extends StatelessWidget {
 class HomeOpenRows extends StatelessWidget {
   final String title;
   final String emptyText;
+  /// Ícono de la fila vacía (dibujito en un círculo suave).
+  final IconData emptyIcon;
   final String actionLabel;
   final List<HomeOpenItem> items;
   final VoidCallback onAll;
@@ -1953,6 +1958,7 @@ class HomeOpenRows extends StatelessWidget {
     this.total,
     required this.title,
     required this.emptyText,
+    this.emptyIcon = Icons.inbox_rounded,
     this.actionLabel = "Ver todos",
     required this.items,
     required this.onAll,
@@ -1963,37 +1969,21 @@ class HomeOpenRows extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text.rich(
-                TextSpan(children: [
-                  TextSpan(text: title.toUpperCase(), style: _t(11, w: FontWeight.w800, c: AppColors.scorifySection, ls: 1.3)),
-                  if (total != null && total! > 0)
-                    TextSpan(text: "  ${total}", style: _t(11, w: FontWeight.w700, c: AppColors.scorifyTextFaint)),
-                ]),
-              ),
-            ),
-            InkWell(
-              onTap: onAll,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
-                child: Text(actionLabel, style: _t(13, w: FontWeight.w700, c: AppColors.scorifyMint)),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
+        // Título como el de la web: rayita, ícono, texto gris y "Ver todos".
+        WebSectionLabel(title, icon: emptyIcon, count: total, action: actionLabel, onAction: onAll),
+        const SizedBox(height: 10),
         if (items.isEmpty)
+          // Vacío como la web: una línea liviana con borde fino, sin ícono.
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            decoration: BoxDecoration(color: AppColors.scorifyCardFill, border: Border.all(color: AppColors.scorifyHairline)),
-            child: Text(emptyText, style: _t(13, c: AppColors.scorifyTextMuted)),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            decoration: BoxDecoration(color: AppColors.scorifyCardFill, border: Border.all(color: AppColors.scorifyCardBorder), borderRadius: BorderRadius.circular(Panel.radius)),
+            child: Text(emptyText, style: _t(14.5, c: AppColors.scorifyTextMuted)),
           ),
         for (final it in items) ...[
           Material(
             color: AppColors.scorifyCardFill,
-            shape: Border.all(color: AppColors.scorifyHairline),
+            shape: RoundedRectangleBorder(side: BorderSide(color: AppColors.scorifyCardBorder), borderRadius: BorderRadius.circular(Panel.radius)),
+            clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: it.onTap,
               child: Padding(

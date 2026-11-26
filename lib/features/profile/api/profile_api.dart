@@ -43,6 +43,11 @@ class ProfileApi {
     String? gender,
     String? birthDate,
     String? country,
+    // Mano y gomas: siempre se mandan (null = sin especificar), como la web.
+    bool sendStyle = false,
+    String? dominantHand,
+    String? forehandRubber,
+    String? backhandRubber,
   }) async {
     final uri = Uri.parse("$baseUrl${Endpoints.me}");
     final res = await apiHttp.patch(
@@ -54,6 +59,9 @@ class ProfileApi {
         if (gender != null) "gender": gender,
         if (birthDate != null) "birth_date": birthDate,
         if (country != null) "country": country,
+        if (sendStyle) "dominant_hand": dominantHand,
+        if (sendStyle) "forehand_rubber": forehandRubber,
+        if (sendStyle) "backhand_rubber": backhandRubber,
       }),
     );
 

@@ -27,8 +27,6 @@ import "package:myttmi/features/tournament/presentation/following_screen.dart";
 import "package:myttmi/core/ui/stagger_in.dart";
 import 'package:flutter/material.dart';
 import "package:myttmi/features/home/widget/home_layout.dart";
-import "package:myttmi/core/ui/side_panel_route.dart";
-import "package:myttmi/features/notifications/presentation/notifications_screen.dart";
 import "package:myttmi/routes/cyber_page_route.dart";
 
 import 'package:myttmi/core/constants/app_colors.dart';
@@ -43,7 +41,6 @@ import 'package:myttmi/features/notifications/api/notifications_api.dart';
 
 import '../../../routes/app_routes.dart';
 
-import '../widget/spin_header.dart';
 import "package:myttmi/features/referee/referee_api.dart";
 import "package:myttmi/features/referee/referee_screen.dart";
 import "package:myttmi/features/notifications/notification_popups.dart";
@@ -412,7 +409,7 @@ class _HomeScreenState extends State<HomeScreen>
             place: g.length == 1 ? first.categoryName : "${g.length} categorías",
             icon: Icons.how_to_reg_rounded,
             tags: [
-              if (playing || isToday) (playing ? "EN JUEGO" : "HOY", playing ? AppColors.scorifyNegative : AppColors.scorifyButterfly),
+              if (playing || isToday) (playing ? "EN JUEGO" : "HOY", playing ? AppColors.scorifyLive : AppColors.scorifyButterfly),
               if (g.any((e) => e.needsPayment)) ("FALTA PAGAR", AppColors.scorifyPending),
             ],
             onTap: () => _openTournament(first.tournamentId),
@@ -675,20 +672,9 @@ class _HomeScreenState extends State<HomeScreen>
     // Inicio sin nada: la foto con "Buscar campeonatos" (mismas condiciones
     // que eligen HomeEmptyCard con esa acción más abajo).
     final heroHome = !(_loadFailed && _dashboard == null) &&
-        nm == null && _live == null && _challenge == null && _liveFollow == null &&
-        (_playingNow || _refMatches.isEmpty);
-    final header = ValueListenableBuilder<int>(
-      valueListenable: NotificationPopups.unread,
-      builder: (context, unread, _) => SpinHeader(
-        notificationsCount: unread,
-        // Panel lateral en vez de página completa; al cerrarlo se
-        // refresca el contador de no leídas.
-        onNotifications: () => Navigator.push(
-          context,
-          SidePanelRoute(child: const NotificationsScreen()),
-        ).then((_) => _load()),
-      ),
-    );
+        // Con un partido por arbitrar también: la tarjeta de arbitrar va
+        // arriba y debajo el Inicio de siempre (antes quedaba sola).
+        nm == null && _live == null && _challenge == null && _liveFollow == null;
     final homeEmpty = nm == null && _myGroups.isEmpty && _history.isEmpty && _mine.isEmpty && _liveSummaries.isEmpty && _refMatches.isEmpty;
     _recenter();
 
@@ -734,7 +720,8 @@ class _HomeScreenState extends State<HomeScreen>
                     children: [
                       // Con la foto de "Buscar campeonatos" el encabezado va
                       // encima de la foto (como en Campeonato), no arriba suelto.
-                      if (!heroHome) ...[header, const SizedBox(height: 4)],
+                      // Menú, logo, ☀ y campana: en la barra fija de arriba (como la web).
+                      const SizedBox(height: 4),
                       // 2026-11-08: el contenido va ARRIBA (donde llega el
                       // pulgar y mira el ojo); el espacio que sobra queda al
                       // final. Centrado dejaba un hueco grande bajo el
@@ -798,7 +785,7 @@ class _HomeScreenState extends State<HomeScreen>
                           onOpen: () => _openTournament(_liveFollow!.idTournament),
                         ),
                       ] else if (nm == null) ...[
-                        HomeEmptyCard(
+                        if (!heroHome) HomeEmptyCard(
                           title: _live != null ? "Próximo partido" : "Bienvenido a MyTTM",
                           icon: _live != null ? Icons.calendar_month_rounded : Icons.emoji_events_rounded,
                           message: _live != null ? "Todavía no tienes partido programado" : "No estás inscrito en ningún campeonato",
@@ -810,13 +797,14 @@ class _HomeScreenState extends State<HomeScreen>
                               ? "Pronto se abren nuevos torneos"
                               : "$_openCount ${_openCount == 1 ? "torneo abierto" : "torneos abiertos"}${_nextOpen != null ? " · el próximo el ${_whenShort(_nextOpen!)}" : ""}",
                           onAction: () => AppShellScope.of(context)?.switchTab(3, link: true),
-                          header: heroHome ? header : null,
+                          header: null,
                         ),
                         // Sin campeonatos en juego: tus partidos programados, tus
                         // inscripciones, lo que sigues y, al final, buscar campeonatos.
                         if (heroHome) ...[
                           HomeOpenRows(
                             title: "Próximos partidos",
+                            emptyIcon: Icons.sports_tennis_rounded,
                             emptyText: "Cuando te programen un partido, aparecerá aquí con su mesa y tu rival.",
                             actionLabel: "Mis partidos",
                             items: [
@@ -840,6 +828,7 @@ class _HomeScreenState extends State<HomeScreen>
                           const SizedBox(height: 16),
                           HomeOpenRows(
                             title: "Mis inscripciones",
+                            emptyIcon: Icons.emoji_events_outlined,
                             total: _myTournamentCount,
                             emptyText: "No tienes inscripciones activas.",
                             actionLabel: "Ver todas",
@@ -849,8 +838,14 @@ class _HomeScreenState extends State<HomeScreen>
                           const SizedBox(height: 16),
                           ValueListenableBuilder<List<FavoriteMatch>>(
                             valueListenable: FavoriteMatches.items,
-                            builder: (context, favs, _) => HomeOpenRows(
+                            builder: (context, favs, _) => Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                            // Partidos guardados en vivo, a la vista (marcador punto a punto).
+                            if (favs.isNotEmpty) SavedMatchesLive(favs: favs),
+                            HomeOpenRows(
                               title: "Siguiendo",
+                              emptyIcon: Icons.visibility_outlined,
                               total: _following.length + (favs.isEmpty ? 0 : 1),
                               emptyText: "Todavía no sigues campeonatos ni partidos.",
                               items: [
@@ -868,7 +863,7 @@ class _HomeScreenState extends State<HomeScreen>
                                     place: f.address,
                                     icon: Icons.notifications_active_rounded,
                                     tags: [
-                                      if (f.idTournament == _liveFollow?.idTournament) ("EN JUEGO", AppColors.scorifyNegative),
+                                      if (f.idTournament == _liveFollow?.idTournament) ("EN JUEGO", AppColors.scorifyLive),
                                     ],
                                     onTap: () => _openTournament(f.idTournament),
                                   ),
@@ -878,9 +873,9 @@ class _HomeScreenState extends State<HomeScreen>
                                 AppShellScope.of(context)?.switchTab(3, link: true);
                               },
                             ),
+                              ],
+                            ),
                           ),
-                          const SizedBox(height: 28),
-                          HomeSearchButton(onTap: () => AppShellScope.of(context)?.switchTab(3, link: true)),
                         ],
                       ] else ...[
                         matches,
@@ -904,7 +899,7 @@ class _HomeScreenState extends State<HomeScreen>
                       ],
                       // Mi grupo: la tabla (mi fila resaltada). Una por categoría.
                       for (final g in _myGroups) ...[
-                        HomeSectionTitle("Mi grupo", action: "Ver categoría", onAction: () => _openCategory(g.match)),
+                        HomeSectionTitle("Mi grupo", icon: Icons.groups_rounded, action: "Ver categoría", onAction: () => _openCategory(g.match)),
                         HomeGroupTable(
                           groupName: g.match.groupName ?? "",
                           category: g.match.categoryDisplay,
@@ -917,7 +912,7 @@ class _HomeScreenState extends State<HomeScreen>
                       ],
                       // Últimos resultados (3).
                       if (_history.isNotEmpty) ...[
-                        HomeSectionTitle("Últimos resultados",
+                        HomeSectionTitle("Últimos resultados", icon: Icons.show_chart_rounded,
                             action: "Historial", onAction: () => Navigator.pushNamed(context, AppRoutes.history)),
                         HomeRecentResults(
                           items: _history.take(3).toList(),
@@ -928,7 +923,7 @@ class _HomeScreenState extends State<HomeScreen>
                       ],
                       const SizedBox(height: 12),
                       if (_liveSummaries.isNotEmpty) ...[
-                        const HomeSectionTitle("En vivo"),
+                        const HomeSectionTitle("En vivo", icon: Icons.sensors_rounded),
                         HomeLiveCard(summaries: _liveSummaries),
                         const SizedBox(height: 12),
                       ],
@@ -947,6 +942,7 @@ class _HomeScreenState extends State<HomeScreen>
                       const SizedBox(height: 12),
                       HomeOpenRows(
                         title: "Mis inscripciones",
+                            emptyIcon: Icons.emoji_events_outlined,
                         total: _myTournamentCount,
                         emptyText: "No tienes inscripciones activas.",
                         actionLabel: "Ver todas",

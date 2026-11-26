@@ -101,15 +101,16 @@ class CyberPageRoute<T> extends PageRouteBuilder<T> {
           // Estilo "premium" (como Nike Run Club): la pantalla que se va baja
           // un poco mientras se desvanece; la nueva aparece desde abajo,
           // subiendo y apareciendo, con una curva muy suave al final.
-          transitionDuration: const Duration(milliseconds: 460),
-          reverseTransitionDuration: const Duration(milliseconds: 380),
+          // Más corta (antes 460/380 ms): navegar se sentía lento.
+          transitionDuration: const Duration(milliseconds: 300),
+          reverseTransitionDuration: const Duration(milliseconds: 240),
           pageBuilder: (context, animation, secondaryAnimation) =>
               waitForData ? LoadingCurtain(child: builder(context)) : builder(context),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
             // Entra: arranca un poco después (la otra ya se está yendo).
             final enter = CurvedAnimation(
               parent: animation,
-              curve: const Interval(0.18, 1, curve: CyberTransition.premium),
+              curve: const Interval(0.08, 1, curve: CyberTransition.premium),
               reverseCurve: const Interval(0, 0.8, curve: Curves.easeInCubic),
             );
             // Se va: la de atrás baja y se apaga en la primera mitad.
