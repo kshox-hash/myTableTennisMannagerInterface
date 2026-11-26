@@ -64,11 +64,34 @@ class PressScale extends StatefulWidget {
   State<PressScale> createState() => _PressScaleState();
 }
 
+/// Tiempo mínimo que se ve el efecto de "apretado": en un toque rápido el
+/// dedo se levanta en ~50 ms y la animación no alcanzaba a notarse.
+const pressMinVisible = Duration(milliseconds: 130);
+
+/// Suelta el "apretado" respetando [pressMinVisible] desde que se apretó.
+void releasePress(DateTime? downAt, VoidCallback release) {
+  final left = downAt == null ? Duration.zero : pressMinVisible - DateTime.now().difference(downAt);
+  if (left <= Duration.zero) {
+    release();
+  } else {
+    Future.delayed(left, release);
+  }
+}
+
 class _PressScaleState extends State<PressScale> {
   bool _down = false;
+  DateTime? _downAt;
 
   void _set(bool v) {
-    if (widget.enabled && _down != v) setState(() => _down = v);
+    if (!widget.enabled || _down == v) return;
+    if (v) {
+      _downAt = DateTime.now();
+      setState(() => _down = true);
+    } else {
+      releasePress(_downAt, () {
+        if (mounted) setState(() => _down = false);
+      });
+    }
   }
 
   @override
@@ -83,8 +106,8 @@ class _PressScaleState extends State<PressScale> {
       onPointerUp: (_) => _set(false),
       onPointerCancel: (_) => _set(false),
       child: AnimatedScale(
-        scale: _down ? 0.98 : 1,
-        duration: const Duration(milliseconds: 110),
+        scale: _down ? 0.96 : 1,
+        duration: const Duration(milliseconds: 90),
         curve: Curves.easeOut,
         child: widget.child,
       ),
@@ -108,9 +131,18 @@ class TapFeedback extends StatefulWidget {
 
 class _TapFeedbackState extends State<TapFeedback> {
   bool _down = false;
+  DateTime? _downAt;
 
   void _set(bool v) {
-    if (_down != v) setState(() => _down = v);
+    if (_down == v) return;
+    if (v) {
+      _downAt = DateTime.now();
+      setState(() => _down = true);
+    } else {
+      releasePress(_downAt, () {
+        if (mounted) setState(() => _down = false);
+      });
+    }
   }
 
   @override
@@ -126,11 +158,11 @@ class _TapFeedbackState extends State<TapFeedback> {
       onTapCancel: () => _set(false),
       onTap: widget.onTap,
       child: AnimatedOpacity(
-        opacity: _down ? 0.72 : 1,
-        duration: const Duration(milliseconds: 90),
+        opacity: _down ? 0.6 : 1,
+        duration: const Duration(milliseconds: 80),
         child: AnimatedScale(
-          scale: _down ? 0.96 : 1,
-          duration: const Duration(milliseconds: 90),
+          scale: _down ? 0.92 : 1,
+          duration: const Duration(milliseconds: 80),
           child: widget.child,
         ),
       ),

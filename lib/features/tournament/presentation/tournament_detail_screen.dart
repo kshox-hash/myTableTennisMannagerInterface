@@ -509,7 +509,7 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
       groups.putIfAbsent("${c.categoryType} ${c.categoryRange}".trim(), () => []).add(c);
     }
     final manyCats = t.categories.length > 6;
-    final info = TextStyle(fontFamily: AppTypography.body, fontSize: 14, color: AppColors.scorifyTextMuted);
+    final info = TextStyle(fontFamily: AppTypography.body, fontSize: 14.5, fontWeight: FontWeight.w600, color: AppColors.scorifyText); // subtítulo con cuerpo (antes fino y gris)
 
     return Scaffold(
       backgroundColor: AppColors.scorifyBg,

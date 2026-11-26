@@ -15,6 +15,7 @@ import 'package:myttmi/features/profile/api/profile_api.dart';
 import 'package:myttmi/features/profile/models/profile_model.dart';
 import 'package:myttmi/features/shell/tab_auto_refresh.dart';
 import 'package:myttmi/routes/app_routes.dart';
+import 'package:myttmi/features/stats/widget/player_radar_card.dart';
 import 'package:myttmi/core/ui/app_button.dart';
 import 'package:myttmi/features/shell/app_shell.dart';
 
@@ -126,6 +127,20 @@ class _StatsScreenState extends State<StatsScreen> with TabAutoRefreshMixin<Stat
     final setRate = sets == 0 ? 0.0 : setsWon / sets;
     final streak = _streak;
     final form = _recent.take(5).toList().reversed.toList();
+    // Carta de jugador: atributos 0..1 armados con los datos reales.
+    final recentWins = _recent.take(5).where(_won).length;
+    final formValue = _recent.isEmpty ? rate : recentWins / _recent.take(5).length;
+    final radar = [
+      RadarStat("Victoria", rate),
+      RadarStat("Sets", setRate),
+      RadarStat("Forma", formValue),
+      RadarStat("Rodaje", (played / 40).clamp(0.0, 1.0)),
+      // Dominio: diferencia de sets por partido (+2 por partido = 100).
+      RadarStat("Dominio", played == 0 ? 0 : (0.5 + (setsWon - setsLost) / played / 4).clamp(0.0, 1.0)),
+    ];
+    final overall = played == 0
+        ? null
+        : (40 + 59 * (0.3 * radar[0].value + 0.2 * radar[1].value + 0.2 * radar[2].value + 0.15 * radar[3].value + 0.15 * radar[4].value)).round();
     // "Ganas 7 de cada 10" (un decimal solo si hace falta: 6,5).
     final perTenText = (rate * 10).toStringAsFixed(1).replaceAll(".0", "").replaceAll(".", ",");
 
@@ -150,6 +165,9 @@ class _StatsScreenState extends State<StatsScreen> with TabAutoRefreshMixin<Stat
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.only(bottom: 24),
                           children: staggerChildren([
+                            // ── Carta de jugador (estilo videojuego) ──
+                            PlayerRadarCard(stats: radar, overall: overall),
+                            const SizedBox(height: 12),
                             // ── Resumen: efectividad grande y los tres totales ──
                             // (antes el % salía dos veces y los mini medidores
                             // flotaban sueltos, sin panel).

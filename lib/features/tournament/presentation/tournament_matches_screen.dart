@@ -135,6 +135,7 @@ class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
       setState(() {
         _hasBracket = has;
         _allMatches = all;
+        _autoMode();
       });
       if (!has && _mode == _ViewMode.bracket) _setMode(_ViewMode.groups);
     }).catchError((_) {});
@@ -163,6 +164,16 @@ class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
     }).catchError((_) {});
   }
 
+  /// Categoría sin grupos pero con llave (la Plata, o una de llave directa):
+  /// se abre en Llaves en vez de mostrar Grupos vacío.
+  void _autoMode() {
+    if (_cat == null) return;
+    final ms = _allMatches.where((m) => m.idCategory == _cat);
+    if (ms.isNotEmpty && !ms.any((m) => m.matchType == "group") && ms.any((m) => m.matchType == "bracket")) {
+      _mode = _ViewMode.bracket;
+    }
+  }
+
   void _setMode(_ViewMode mode) {
     if (mode == _ViewMode.bracket && !_hasBracket) {
       showToast(context, "La llave se habilita cuando terminen los grupos.", error: true);
@@ -189,12 +200,7 @@ class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
                 Row(children: [
                   TapFeedback(
                     onTap: () => Navigator.maybePop(context),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-                      decoration: BoxDecoration(color: AppColors.scorifyInput, borderRadius: BorderRadius.circular(99)),
-                      child: Text("‹ Volver",
-                          style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.scorifyText)),
-                    ),
+                    child: _HeaderButton(icon: Icons.arrow_back_rounded, label: "Volver"),
                   ),
                   const Spacer(),
                   // Jugadores inscritos (antes era un botón en cada fila de categoría).
@@ -203,16 +209,7 @@ class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
                       "tournamentId": widget.tournamentId,
                       "tournamentName": widget.tournamentName,
                     }),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                      decoration: BoxDecoration(color: AppColors.scorifyInput, borderRadius: BorderRadius.circular(99)),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(Icons.people_alt_rounded, size: 16, color: AppColors.scorifyMint),
-                        const SizedBox(width: 6),
-                        Text("Jugadores",
-                            style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.scorifyText)),
-                      ]),
-                    ),
+                    child: _HeaderButton(icon: Icons.people_alt_rounded, label: "Jugadores", accent: true),
                   ),
                 ]),
                 const SizedBox(height: 14),
@@ -237,7 +234,10 @@ class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
                   CategoryFilterBar(
                     options: _cats,
                     selected: _cat,
-                    onChanged: (id) => setState(() => _cat = id),
+                    onChanged: (id) => setState(() {
+                      _cat = id;
+                      _autoMode();
+                    }),
                   ),
                 ],
                 const SizedBox(height: 14),
@@ -591,11 +591,18 @@ class _GroupsByCategoryState extends State<_GroupsByCategory> {
 
         final categories = (snap.data ?? []).where((c) => c.$2.groups.isNotEmpty).toList();
         if (categories.isEmpty) {
+          // Solo llave (p. ej. la Plata): decirlo claro en vez de "no hay grupos".
+          final onlyBracket = widget.matches.isNotEmpty && widget.matches.every((m) => m.matchType == "bracket");
           return ListView(
-            children: const [
+            children: [
               Padding(
-                padding: EdgeInsets.only(top: 30),
-                child: EmptyState(icon: Icons.groups_rounded, message: "Todavía no hay grupos generados."),
+                padding: const EdgeInsets.only(top: 30),
+                child: EmptyState(
+                  icon: onlyBracket ? Icons.account_tree_rounded : Icons.groups_rounded,
+                  message: onlyBracket
+                      ? "Esta categoría no tiene grupos: se juega solo en llave. Mírala en la pestaña Llaves."
+                      : "Todavía no hay grupos generados.",
+                ),
               ),
             ],
           );
@@ -650,16 +657,17 @@ class _GroupsByCategoryState extends State<_GroupsByCategory> {
                 // Buscador: ir directo a una persona o a un grupo.
                 TextField(
                   onChanged: (v) => setState(() => _q = v),
-                  style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, color: AppColors.scorifyText),
+                  style: TextStyle(fontFamily: AppTypography.body, fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.scorifyText),
                   decoration: InputDecoration(
-                    hintText: "Buscar jugador o grupo (ej. 3)",
-                    hintStyle: TextStyle(fontFamily: AppTypography.body, fontSize: 14, color: AppColors.scorifyTextFaint),
-                    prefixIcon: Icon(Icons.search_rounded, color: AppColors.scorifyTextMuted, size: 20),
+                    hintText: "Nombre del jugador o N° de grupo",
+                    hintStyle: TextStyle(fontFamily: AppTypography.body, fontSize: 14.5, fontWeight: FontWeight.w500, color: AppColors.scorifyTextMuted),
+                    prefixIcon: Icon(Icons.search_rounded, color: AppColors.scorifyMint, size: 21),
                     filled: true,
-                    fillColor: AppColors.scorifyCardFill,
+                    fillColor: AppColors.scorifyInput,
                     isDense: true,
-                    contentPadding: EdgeInsets.symmetric(vertical: 12),
-                    border: OutlineInputBorder(borderSide: BorderSide.none, borderRadius: BorderRadius.zero),
+                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                    enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppColors.scorifyCardBorder), borderRadius: BorderRadius.circular(Panel.buttonRadius)),
+                    focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppColors.scorifyMint, width: 1.5), borderRadius: BorderRadius.circular(Panel.buttonRadius)),
                   ),
                 ),
                 // Barra de grupos (fija arriba): con muchos grupos, saltar a uno de un toque.
@@ -725,6 +733,31 @@ class _GroupsByCategoryState extends State<_GroupsByCategory> {
   }
 }
 
+/// Botón de la cabecera ("Volver", "Jugadores"): fondo más claro que la
+/// página, borde y ícono, para que se vea como botón (antes se perdía).
+class _HeaderButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool accent;
+  const _HeaderButton({required this.icon, required this.label, this.accent = false});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        height: 42,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        decoration: BoxDecoration(
+          color: AppColors.scorifySurface3,
+          border: Border.all(color: accent ? AppColors.scorifyMint.withValues(alpha: 0.6) : AppColors.scorifyCardBorderStrong),
+          borderRadius: BorderRadius.circular(99),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 18, color: accent ? AppColors.scorifyMint : AppColors.scorifyInk),
+          const SizedBox(width: 7),
+          Text(label, style: TextStyle(fontFamily: AppTypography.body, fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.scorifyInk)),
+        ]),
+      );
+}
+
 /// Un grupo en la barra de grupos: toca y salta a él. El tuyo con ★.
 class _GroupChip extends StatelessWidget {
   final String label;
@@ -735,11 +768,16 @@ class _GroupChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Regla de toda la app: elegido = celeste sólido; lo tuyo = lima (★).
-    final fg = selected ? AppColors.scorifyOnMint : (mine ? AppColors.scorifyButterfly : AppColors.scorifyText);
+    // Tu grupo SIEMPRE en lima sólido (se ve de lejos); el elegido en celeste.
+    // Si tu grupo además está elegido: lima con anillo blanco.
+    final bg = mine ? AppColors.scorifyButterfly : (selected ? AppColors.scorifyMint : AppColors.scorifyCardFill);
+    final fg = mine ? AppColors.scorifyOnButterfly : (selected ? AppColors.scorifyOnMint : AppColors.scorifyText);
     return Material(
-      color: selected ? AppColors.scorifyMint : AppColors.scorifyCardFill,
-      shape: StadiumBorder(side: BorderSide(color: selected ? AppColors.scorifyMint : (mine ? AppColors.scorifyButterfly : AppColors.scorifyHairline))),
+      color: bg,
+      shape: StadiumBorder(
+          side: BorderSide(
+              color: mine && selected ? AppColors.scorifyInk : (selected || mine ? bg : AppColors.scorifyHairline),
+              width: mine && selected ? 2 : 1)),
       child: InkWell(
         onTap: onTap,
         customBorder: const StadiumBorder(),
@@ -747,7 +785,7 @@ class _GroupChip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Center(
             child: Text(
-              mine ? "★ $label" : label,
+              mine ? "★ $label · Tú" : label,
               style: TextStyle(fontFamily: AppTypography.body, fontSize: 13, fontWeight: FontWeight.w700, color: fg),
             ),
           ),

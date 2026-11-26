@@ -71,10 +71,18 @@ class HomeCard extends StatefulWidget {
 class _HomeCardState extends State<HomeCard> {
   bool _down = false;
 
+  DateTime? _downAt;
+
   void _press(bool v) {
-    if (widget.onTap != null && _down != v) {
-      if (v) HapticFeedback.selectionClick();
-      setState(() => _down = v);
+    if (widget.onTap == null || _down == v) return;
+    if (v) {
+      HapticFeedback.selectionClick();
+      _downAt = DateTime.now();
+      setState(() => _down = true);
+    } else {
+      releasePress(_downAt, () {
+        if (mounted) setState(() => _down = false);
+      });
     }
   }
 
@@ -88,7 +96,7 @@ class _HomeCardState extends State<HomeCard> {
     // Tarjetas sólidas y sin borde: color opaco (no se ve el fondo a través)
     // y sin filete ni borde neón.
     return AnimatedScale(
-      scale: _down ? 0.98 : 1,
+      scale: _down ? 0.96 : 1,
       duration: const Duration(milliseconds: 110),
       // Plano en oscuro; en claro con la sombra suave de la web.
       child: CardBorder(child: Material(

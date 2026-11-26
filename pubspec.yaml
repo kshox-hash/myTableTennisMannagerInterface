@@ -108,7 +108,9 @@ flutter:
   fonts:
     - family: Montserrat
       fonts:
-        - asset: assets/fonts/Montserrat-400.ttf
+        # Peso normal con el archivo 500: el 400 se veía delgado ("en el aire")
+        # en pantallas oscuras. Todo el texto corriente gana cuerpo.
+        - asset: assets/fonts/Montserrat-500.ttf
           weight: 400
         - asset: assets/fonts/Montserrat-500.ttf
           weight: 500
@@ -120,7 +122,7 @@ flutter:
           weight: 800
     - family: Manrope
       fonts:
-        - asset: assets/fonts/Manrope-400.ttf
+        - asset: assets/fonts/Manrope-500.ttf
           weight: 400
         - asset: assets/fonts/Manrope-500.ttf
           weight: 500

@@ -1,3 +1,4 @@
+import "package:myttmi/core/ui/verified_badge.dart";
 import "package:myttmi/features/shell/app_shell.dart";
 import "package:myttmi/core/ui/panel_style.dart";
 import "package:myttmi/core/ui/stagger_in.dart";
@@ -385,7 +386,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ),
                             ],
                             const SizedBox(height: 14),
-                            _ClubSection(currentClub: p.club),
+                            _ClubSection(currentClub: p.club, verified: p.clubVerified),
                             if (kClubDuesEnabled && p.club != null) ...[
                               const SizedBox(height: 12),
                               const _DuesCard(),
@@ -413,7 +414,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 // flujo que myttmi-web, ver features/profile/pages/ProfilePage.tsx ahí).
 class _ClubSection extends StatefulWidget {
   final String? currentClub;
-  const _ClubSection({required this.currentClub});
+  final bool verified;
+  const _ClubSection({required this.currentClub, this.verified = false});
 
   @override
   State<_ClubSection> createState() => _ClubSectionState();
@@ -526,6 +528,12 @@ class _ClubSectionState extends State<_ClubSection> {
                           text: widget.currentClub,
                           style: AppTypography.bodyText.copyWith(fontWeight: FontWeight.w600),
                         ),
+                        // Sello de verificado (como en la web): te aceptó un club con administrador.
+                        if (widget.verified)
+                          const WidgetSpan(
+                            alignment: PlaceholderAlignment.middle,
+                            child: Padding(padding: EdgeInsets.only(left: 5), child: VerifiedBadge(size: 17)),
+                          ),
                         const TextSpan(text: "."),
                       ],
                     ),

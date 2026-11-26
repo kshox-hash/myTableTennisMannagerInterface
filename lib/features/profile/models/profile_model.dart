@@ -9,6 +9,8 @@ class UserProfile {
   final String? lastName;
   final String? gender; // "male" | "female" | "other"
   final String? club;
+  /// Lo aceptó un club con administrador (sello de verificado).
+  final bool clubVerified;
   final DateTime? birthDate;
   final String? country;
   /// Foto subida por el jugador (null = usar el avatar generado).
@@ -37,6 +39,7 @@ class UserProfile {
     this.lastName,
     this.gender,
     this.club,
+    this.clubVerified = false,
     this.birthDate,
     this.country,
     this.avatarUrl,
@@ -75,6 +78,7 @@ class UserProfile {
       lastName: json["last_name"] as String?,
       gender: json["gender"] as String?,
       club: json["club_name"] as String?,
+      clubVerified: json["club_verified"] == true,
       birthDate: parseDate(json["birth_date"]),
       country: json["country"] as String?,
       avatarUrl: json["avatar_url"] as String?,

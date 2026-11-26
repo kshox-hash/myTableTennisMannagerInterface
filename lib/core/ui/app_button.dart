@@ -1,4 +1,5 @@
 import "package:flutter/material.dart";
+import "package:myttmi/core/ui/motion.dart";
 import "package:flutter/services.dart";
 import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/constants/app_typography.dart";
@@ -69,11 +70,20 @@ class AppButton extends StatefulWidget {
 
 class _AppButtonState extends State<AppButton> {
   bool _pressed = false;
+  DateTime? _downAt;
 
   bool get _enabled => widget.onPressed != null && !widget.loading;
 
   void _setPressed(bool v) {
-    if (_enabled && _pressed != v) setState(() => _pressed = v);
+    if (!_enabled || _pressed == v) return;
+    if (v) {
+      _downAt = DateTime.now();
+      setState(() => _pressed = true);
+    } else {
+      releasePress(_downAt, () {
+        if (mounted) setState(() => _pressed = false);
+      });
+    }
   }
 
   @override
@@ -166,11 +176,11 @@ class _AppButtonState extends State<AppButton> {
               }
             : null,
         child: AnimatedScale(
-          scale: _pressed ? 0.97 : 1,
-          duration: const Duration(milliseconds: 110),
+          scale: _pressed ? 0.94 : 1,
+          duration: const Duration(milliseconds: 80),
           child: AnimatedOpacity(
-            opacity: _pressed ? 0.88 : 1,
-            duration: const Duration(milliseconds: 110),
+            opacity: _pressed ? 0.75 : 1,
+            duration: const Duration(milliseconds: 80),
             child: SizedBox(
               height: widget.height,
               width: widget.expand ? double.infinity : null,

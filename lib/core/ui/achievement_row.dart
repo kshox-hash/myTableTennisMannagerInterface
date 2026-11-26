@@ -26,7 +26,10 @@ String? _shortDate(String? iso) {
 class Medal extends StatelessWidget {
   final int position;
   final double size;
-  const Medal({super.key, required this.position, this.size = 40});
+  /// Apagada (medallero en 0): se pinta translúcida en la propia imagen, sin
+  /// un widget Opacity (que obliga a una capa extra y trababa el scroll).
+  final bool dim;
+  const Medal({super.key, required this.position, this.size = 40, this.dim = false});
 
   @override
   Widget build(BuildContext context) {
@@ -42,6 +45,8 @@ class Medal extends StatelessWidget {
       height: size,
       cacheWidth: (size * 3).round(),
       filterQuality: FilterQuality.medium,
+      opacity: dim ? const AlwaysStoppedAnimation(0.35) : null,
+      gaplessPlayback: true,
     );
   }
 }
@@ -51,7 +56,7 @@ class Medal extends StatelessWidget {
 class LevelTrophy extends StatelessWidget {
   final String level;
   final double size;
-  const LevelTrophy({super.key, required this.level, this.size = 64});
+  const LevelTrophy({super.key, required this.level, this.size = 40});
 
   @override
   Widget build(BuildContext context) {
@@ -68,6 +73,7 @@ class LevelTrophy extends StatelessWidget {
         fit: BoxFit.contain,
         cacheHeight: (size * 3).round(),
         filterQuality: FilterQuality.medium,
+        gaplessPlayback: true,
       ),
     );
   }
@@ -93,7 +99,7 @@ class AchievementRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
-          a.position == 1 ? LevelTrophy(level: a.rankingLevel) : Medal(position: a.position),
+          a.position == 1 ? LevelTrophy(level: a.rankingLevel, size: 36) : Medal(position: a.position, size: 36),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -191,11 +197,8 @@ class _AchievementsCardState extends State<AchievementsCard> {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Row(
                   children: [
-                    Opacity(
-                      opacity: 0.35,
-                      child: Row(
-                        children: [for (final pos in [2, 1, 3]) Padding(padding: const EdgeInsets.only(right: 2), child: Medal(position: pos, size: pos == 1 ? 40 : 32))],
-                      ),
+                    Row(
+                      children: [for (final pos in [2, 1, 3]) Padding(padding: const EdgeInsets.only(right: 2), child: Medal(position: pos, size: pos == 1 ? 32 : 26, dim: true))],
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -247,16 +250,25 @@ class _Count extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Compacto: medalla, número y nombre en una fila baja (antes un bloque
+    // alto por medalla, se veía demasiado grande).
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
       decoration: panelBox(),
-      child: Column(
+      child: Row(
         children: [
-          Opacity(opacity: count == 0 ? 0.35 : 1, child: Medal(position: position, size: 34)),
-          const SizedBox(height: 6),
-          Text("$count",
-              style: TextStyle(fontFamily: AppTypography.body, fontSize: 18, fontWeight: FontWeight.w600, color: AppColors.scorifyText)),
-          Text(label, style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, fontWeight: FontWeight.w400, color: AppColors.scorifyTextMuted)),
+          Medal(position: position, size: 24, dim: count == 0),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text("$count",
+                  style: TextStyle(fontFamily: AppTypography.display, fontSize: 16, height: 1.1, fontWeight: FontWeight.w800, color: AppColors.scorifyText)),
+              Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.scorifyTextMuted)),
+            ]),
+          ),
         ],
       ),
     );

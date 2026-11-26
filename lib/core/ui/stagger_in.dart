@@ -11,9 +11,9 @@ class StaggerIn extends StatefulWidget {
   final Widget child;
   const StaggerIn({super.key, required this.index, required this.child});
 
-  static const _step = Duration(milliseconds: 70);
+  static const _step = Duration(milliseconds: 40);
   static const _maxDelayed = 6; // después del 6.º bloque ya no se espera más
-  static const _duration = Duration(milliseconds: 560);
+  static const _duration = Duration(milliseconds: 320);
   static const animate = true; // entrada en cascada estilo Nike Run Club
 
   @override
@@ -57,11 +57,28 @@ class _StaggerInState extends State<StaggerIn> with SingleTickerProviderStateMix
     super.dispose();
   }
 
+  bool _checkedScroll = false;
+  // true = este bloque nació con la lista ya desplazada: se dibuja siempre
+  // sin animación (decisión fija, para no cambiar la estructura y perder estado).
+  bool _static = false;
+
   @override
   Widget build(BuildContext context) {
     // Estilo flat: sin animación de entrada, la pantalla aparece de una
     // (más rápido). Para volver a animar, poner [animate] en true.
     if (!StaggerIn.animate) return widget.child;
+    // Solo se anima al abrir la pantalla. Los bloques que la lista crea
+    // mientras uno se desplaza (listas perezosas) salen ya quietos: antes
+    // cada uno volvía a animarse al aparecer y el scroll se sentía trabado.
+    if (!_checkedScroll) {
+      _checkedScroll = true;
+      final pos = Scrollable.maybeOf(context)?.position;
+      if (pos != null && pos.hasPixels && pos.pixels > 1) {
+        _c.value = 1;
+        _static = true;
+      }
+    }
+    if (_static) return widget.child;
     // FadeTransition (no Opacity): más liviano de pintar en cada cuadro.
     return FadeTransition(
       opacity: _t,

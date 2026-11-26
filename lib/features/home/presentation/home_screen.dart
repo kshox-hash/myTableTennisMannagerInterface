@@ -635,15 +635,9 @@ class _HomeScreenState extends State<HomeScreen>
       when: when,
       // "¿Cuánto me falta?": el servidor ya manda la posición en la cola y
       // la mesa que bloquea al rival — antes se mostraba solo "En cola".
-      table: m.tableNumber != null
-          ? "Mesa ${m.tableNumber}"
-          : m.opponentId == null
-              ? "Esperando rival"
-              : m.blockingTableNumber != null
-              ? "Tras mesa ${m.blockingTableNumber}"
-              : m.queuePosition != null
-                  ? (m.queuePosition! <= 1 ? "Eres el próximo" : "Faltan ${m.queuePosition! - 1}")
-                  : "En cola",
+      // Sin mesa asignada: "Por definir" (antes "Faltan 1" / "Tras mesa 3",
+      // que no se entendía).
+      table: m.tableNumber != null ? "Mesa ${m.tableNumber}" : "Por definir",
       place: m.address,
       h2h: _h2h(m.opponentId),
       startsAt: m.scheduledStartAt,
@@ -922,8 +916,11 @@ class _HomeScreenState extends State<HomeScreen>
                         ),
                       ],
                       const SizedBox(height: 12),
-                      if (_liveSummaries.isNotEmpty) ...[
-                        const HomeSectionTitle("En vivo", icon: Icons.sensors_rounded),
+                      // Antes "En vivo": repetía "Mis inscripciones" (mismo
+                      // campeonato, "EN JUEGO"). Ahora solo aparece cuando ya
+                      // hay clasificados, con un nombre que dice qué muestra.
+                      if (_liveSummaries.any((x) => x.classified.isNotEmpty || x.eliminated.isNotEmpty || x.movedToSilver.isNotEmpty)) ...[
+                        const HomeSectionTitle("Clasificados de tu categoría", icon: Icons.emoji_events_rounded),
                         HomeLiveCard(summaries: _liveSummaries),
                         const SizedBox(height: 12),
                       ],
