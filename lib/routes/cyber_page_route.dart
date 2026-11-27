@@ -106,32 +106,49 @@ class CyberPageRoute<T> extends PageRouteBuilder<T> {
           reverseTransitionDuration: const Duration(milliseconds: 240),
           pageBuilder: (context, animation, secondaryAnimation) =>
               waitForData ? LoadingCurtain(child: builder(context)) : builder(context),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Entra: arranca un poco después (la otra ya se está yendo).
-            final enter = CurvedAnimation(
-              parent: animation,
-              curve: const Interval(0.08, 1, curve: CyberTransition.premium),
-              reverseCurve: const Interval(0, 0.8, curve: Curves.easeInCubic),
-            );
-            // Se va: la de atrás baja y se apaga en la primera mitad.
-            final leave = CurvedAnimation(
-              parent: secondaryAnimation,
-              curve: const Interval(0, 0.55, curve: Curves.easeInCubic),
-              reverseCurve: const Interval(0.2, 1, curve: CyberTransition.premium),
-            );
-            return FadeTransition(
-              opacity: Tween(begin: 1.0, end: 0.0).animate(leave),
-              child: SlideTransition(
-                position: Tween(begin: Offset.zero, end: const Offset(0, 0.035)).animate(leave),
-                child: FadeTransition(
-                  opacity: enter,
-                  child: SlideTransition(
-                    position: Tween(begin: const Offset(0, 0.06), end: Offset.zero).animate(enter),
-                    child: child,
-                  ),
-                ),
-              ),
-            );
-          },
         );
+
+  // Las curvas se crean UNA vez por ruta (y se sueltan al cerrarla). Antes se
+  // creaban en cada reconstrucción de la transición: cada CurvedAnimation se
+  // cuelga de la animación de la ruta y no se suelta nunca, así que la ruta
+  // base (el shell, que vive toda la sesión) acumulaba una más en cada
+  // navegación y la app se iba poniendo más lenta con el uso.
+  CurvedAnimation? _enter;
+  CurvedAnimation? _leave;
+
+  @override
+  Widget buildTransitions(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
+    // Entra: arranca un poco después (la otra ya se está yendo).
+    final enter = _enter ??= CurvedAnimation(
+      parent: animation,
+      curve: const Interval(0.08, 1, curve: CyberTransition.premium),
+      reverseCurve: const Interval(0, 0.8, curve: Curves.easeInCubic),
+    );
+    // Se va: la de atrás baja y se apaga en la primera mitad.
+    final leave = _leave ??= CurvedAnimation(
+      parent: secondaryAnimation,
+      curve: const Interval(0, 0.55, curve: Curves.easeInCubic),
+      reverseCurve: const Interval(0.2, 1, curve: CyberTransition.premium),
+    );
+    return FadeTransition(
+      opacity: Tween(begin: 1.0, end: 0.0).animate(leave),
+      child: SlideTransition(
+        position: Tween(begin: Offset.zero, end: const Offset(0, 0.035)).animate(leave),
+        child: FadeTransition(
+          opacity: enter,
+          child: SlideTransition(
+            position: Tween(begin: const Offset(0, 0.06), end: Offset.zero).animate(enter),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _enter?.dispose();
+    _leave?.dispose();
+    super.dispose();
+  }
 }

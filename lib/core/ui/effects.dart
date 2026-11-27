@@ -34,7 +34,9 @@ class _LiveDotState extends State<LiveDot> with SingleTickerProviderStateMixin {
     final color = widget.color ?? AppColors.scorifyNegative;
     final dot = Container(width: widget.size, height: widget.size, decoration: BoxDecoration(color: color, shape: BoxShape.circle));
     if (_reduced(context)) return dot;
-    return SizedBox(
+    // RepaintBoundary: el latido se repinta 60 veces por segundo; sin esto
+    // arrastraba a repintarse toda la pantalla de alrededor (y el scroll).
+    return RepaintBoundary(child: SizedBox(
       width: widget.size,
       height: widget.size,
       child: AnimatedBuilder(
@@ -53,7 +55,7 @@ class _LiveDotState extends State<LiveDot> with SingleTickerProviderStateMixin {
         ]),
         child: dot,
       ),
-    );
+    ));
   }
 }
 

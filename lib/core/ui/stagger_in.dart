@@ -66,7 +66,7 @@ class _StaggerInState extends State<StaggerIn> with SingleTickerProviderStateMix
   Widget build(BuildContext context) {
     // Estilo flat: sin animación de entrada, la pantalla aparece de una
     // (más rápido). Para volver a animar, poner [animate] en true.
-    if (!StaggerIn.animate) return widget.child;
+    if (!StaggerIn.animate) return RepaintBoundary(child: widget.child);
     // Solo se anima al abrir la pantalla. Los bloques que la lista crea
     // mientras uno se desplaza (listas perezosas) salen ya quietos: antes
     // cada uno volvía a animarse al aparecer y el scroll se sentía trabado.
@@ -78,14 +78,17 @@ class _StaggerInState extends State<StaggerIn> with SingleTickerProviderStateMix
         _static = true;
       }
     }
-    if (_static) return widget.child;
+    // RepaintBoundary por bloque: al desplazar, cada bloque se reutiliza ya
+    // pintado en vez de repintar la pantalla entera en cada cuadro (el Inicio
+    // es un solo scroll largo sin lista perezosa).
+    if (_static) return RepaintBoundary(child: widget.child);
     // FadeTransition (no Opacity): más liviano de pintar en cada cuadro.
     return FadeTransition(
       opacity: _t,
       child: AnimatedBuilder(
         animation: _t,
-        child: widget.child,
         builder: (_, child) => Transform.translate(offset: Offset(0, 22 * (1 - _t.value)), child: child),
+        child: RepaintBoundary(child: widget.child),
       ),
     );
   }

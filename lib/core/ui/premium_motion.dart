@@ -22,7 +22,9 @@ class _LiveDotState extends State<LiveDot> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final s = widget.size;
-    return SizedBox(
+    // RepaintBoundary: el latido se repinta en cada cuadro; sin esto
+    // arrastraba a repintarse toda la pantalla de alrededor.
+    return RepaintBoundary(child: SizedBox(
       width: s * 2.4,
       height: s * 2.4,
       child: AnimatedBuilder(
@@ -43,7 +45,7 @@ class _LiveDotState extends State<LiveDot> with SingleTickerProviderStateMixin {
           );
         },
       ),
-    );
+    ));
   }
 }
 

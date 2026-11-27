@@ -21,6 +21,7 @@ class LoadingState extends StatefulWidget {
 
 class _LoadingStateState extends State<LoadingState> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat(reverse: true);
+  late final Animation<double> _fade = Tween(begin: 0.45, end: 1.0).animate(CurvedAnimation(parent: _c, curve: Curves.easeInOut));
 
   @override
   void dispose() {
@@ -36,7 +37,7 @@ class _LoadingStateState extends State<LoadingState> with SingleTickerProviderSt
           decoration: panelBox(),
         );
     return FadeTransition(
-      opacity: Tween(begin: 0.45, end: 1.0).animate(CurvedAnimation(parent: _c, curve: Curves.easeInOut)),
+      opacity: _fade,
       child: SingleChildScrollView(
         physics: const NeverScrollableScrollPhysics(),
         padding: const EdgeInsets.only(top: 4),

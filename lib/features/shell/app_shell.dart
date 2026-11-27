@@ -86,6 +86,12 @@ class _AppShellState extends State<AppShell>
     duration: _pulseDuration,
   );
 
+  // Se crean UNA vez: cada CurvedAnimation se cuelga del controlador y no se
+  // suelta nunca; creadas en build() se acumulaban en cada cambio de pestaña
+  // o pantalla y la app se iba poniendo más lenta con el uso.
+  late final Animation<double> _contentOpacity = CyberTransition.contentOpacity(_pulse);
+  late final Animation<double> _glow = CyberTransition.glow(_pulse);
+
   // Pestaña a la que vuelve la flecha ← cuando se llegó con un enlace
   // ("Ver estadísticas" en el Inicio). Tocando la barra de abajo no hay.
   int? _returnTab;
@@ -283,8 +289,6 @@ class _AppShellState extends State<AppShell>
 
   @override
   Widget build(BuildContext context) {
-    final opacity = CyberTransition.contentOpacity(_pulse);
-    final glow = CyberTransition.glow(_pulse);
 
     return PopScope(
       canPop: _index == 0 && !_nestedCanPop,
@@ -352,7 +356,7 @@ class _AppShellState extends State<AppShell>
           Expanded(child: SafeArea(
           top: false,
           child: FadeTransition(
-            opacity: opacity,
+            opacity: _contentOpacity,
             // La pestaña que se va sube un poco al apagarse; la que entra
             // llega desde abajo y se asienta (mismo lenguaje que las rutas).
             child: AnimatedBuilder(
@@ -390,7 +394,7 @@ class _AppShellState extends State<AppShell>
                       },
                     ),
                   ),
-                  CyberTransition.glowOverlay(glow),
+                  CyberTransition.glowOverlay(_glow),
                 ],
               ),
             ),
