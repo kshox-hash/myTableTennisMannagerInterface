@@ -22,6 +22,7 @@ import "package:myttmi/features/player/models/player_category_view_model.dart";
 import "package:myttmi/features/tournament/api/tournament_api.dart";
 import "package:myttmi/routes/app_routes.dart";
 import "package:myttmi/features/tournament/models/tournament_model.dart";
+import "package:myttmi/features/tournament/widget/live_now_section.dart";
 
 const _months = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const _weekdays = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
@@ -589,6 +590,8 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
                           onTap: () => launchUrl(Uri.parse("${AppConfig.webBaseUrl}/ligas/${t.idTournament}"), mode: LaunchMode.externalApplication),
                         ),
                       ],
+                      // Lo que se está jugando ahora, en todas las categorías (como la web).
+                      LiveNowSection(tournamentId: t.idTournament),
                       if (mine.isNotEmpty) ...[
                         const SizedBox(height: 22),
                         WebSectionLabel("Mis inscripciones", icon: Icons.how_to_reg_rounded, count: mine.length),
@@ -599,7 +602,12 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
                       WebSectionLabel("Categorías", icon: Icons.emoji_events_outlined, count: t.categories.length),
                       const SizedBox(height: 8),
                       if (!t.isCancelled &&
-                          t.categories.any((c) => !c.isEnrolled && (c.ineligibleReason == "GENDER_REQUIRED" || c.ineligibleReason == "BIRTH_DATE_REQUIRED"))) ...[
+                          t.categories.any((c) =>
+                              !c.isEnrolled &&
+                              // Solo si la inscripción está abierta (antes avisaba aunque el
+                              // torneo ya estuviera en fase de grupos).
+                              ((c.phase == "enrollment" && c.status != "closed") || (c.phase == "groups" && c.status == "active")) &&
+                              (c.ineligibleReason == "GENDER_REQUIRED" || c.ineligibleReason == "BIRTH_DATE_REQUIRED"))) ...[
                         Container(
                           padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
                           decoration: BoxDecoration(

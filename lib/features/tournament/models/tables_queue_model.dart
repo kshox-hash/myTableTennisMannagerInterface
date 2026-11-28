@@ -17,6 +17,10 @@ class QueueMatch {
   final String? player2Id;
   /// El organizador lo mandó a la mesa sin ser el primero de la cola.
   final bool calledOutOfOrder;
+  /// "group" | "bracket" (para abrir el detalle del partido).
+  final String matchType;
+  /// Marcador en vivo (sets anotados por el árbitro); vacío si no ha empezado.
+  final List<(int, int)> setScores;
 
   bool involves(String? userId) => userId != null && (player1Id == userId || player2Id == userId);
 
@@ -34,6 +38,8 @@ class QueueMatch {
     this.player1Id,
     this.player2Id,
     this.calledOutOfOrder = false,
+    this.matchType = "group",
+    this.setScores = const [],
   });
 
   String get categoryLabel => "$categoryType $categoryRange";
@@ -60,6 +66,10 @@ class QueueMatch {
       player1Id: json["player1_id"] as String?,
       player2Id: json["player2_id"] as String?,
       calledOutOfOrder: json["called_out_of_order"] == true,
+      matchType: json["match_type"] == "bracket" ? "bracket" : "group",
+      setScores: (json["set_scores"] is List)
+          ? [for (final e in json["set_scores"] as List) (intOrDefault((e as Map)["p1"]), intOrDefault(e["p2"]))]
+          : const [],
     );
   }
 }
