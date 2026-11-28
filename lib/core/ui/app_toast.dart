@@ -1,4 +1,3 @@
-import "package:myttmi/core/ui/panel_style.dart";
 import "package:myttmi/core/helpers/friendly_error.dart";
 import "dart:async";
 
@@ -7,9 +6,9 @@ import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/constants/app_typography.dart";
 import "package:myttmi/core/navigation/deep_links.dart";
 
-/// Aviso de confirmación (✓ verde) o error (✕ rojo) de una acción: un
-/// cuadro que entra desde la izquierda, abajo, sobre la barra de navegación,
-/// y se apila si hay varios (el más nuevo abajo). Las notificaciones lo usan
+/// Aviso de confirmación (✓ verde) o error (✕ rojo) de una acción: una
+/// píldora centrada abajo, sobre la barra de navegación, con contraste
+/// invertido (blanca en oscuro, negra en claro); se apilan si hay varias. Las notificaciones lo usan
 /// solo con la app abierta, cuando el teléfono no muestra la push.
 
 /// Dónde está la barra de navegación de abajo: AppShell se registra acá y los
@@ -17,7 +16,7 @@ import "package:myttmi/core/navigation/deep_links.dart";
 class ToastLayout {
   ToastLayout._();
   static ModalRoute<dynamic>? shellRoute;
-  static const double navBarHeight = 0; // sin barra de abajo (menú ☰)
+  static const double navBarHeight = 62; // barra de abajo (Inicio · Campeonatos · Mi juego)
 }
 
 enum PopupTone { good, bad, info, time }
@@ -121,24 +120,21 @@ class _PopupStackView extends StatelessWidget {
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
     final onShell = ToastLayout.shellRoute?.isCurrent ?? false;
-    // Con teclado abierto, justo encima del teclado (si no, un error al
-    // iniciar sesión quedaba escondido); si no, sobre la barra de
-    // navegación cuando está visible, o a 16 px del borde.
+    // Píldora centrada abajo: sobre el teclado si está abierto; si no, justo
+    // encima de la barra de navegación (o a 20 px del borde fuera del shell).
     final bottom = mq.viewInsets.bottom > 0
         ? mq.viewInsets.bottom + 12
-        : mq.padding.bottom + (onShell ? ToastLayout.navBarHeight + 10 : 16);
-    final width = (mq.size.width - 32).clamp(0.0, 360.0);
+        : mq.padding.bottom + (onShell ? ToastLayout.navBarHeight + 12 : 20);
     return Positioned(
       left: 16,
+      right: 16,
       bottom: bottom,
-      width: width,
       child: ValueListenableBuilder<Set<int>>(
         valueListenable: PopupStack._leaving,
         builder: (_, leaving, __) => ValueListenableBuilder<List<PopupItem>>(
           valueListenable: PopupStack._items,
           builder: (_, list, __) => Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // El más nuevo queda abajo (más cerca del dedo).
               for (final n in list)
@@ -165,13 +161,11 @@ class _Popup extends StatefulWidget {
 }
 
 class _PopupState extends State<_Popup> with SingleTickerProviderStateMixin {
-  // Entra desde la izquierda con un pequeño rebote y crece; sale
-  // deslizándose a la izquierda y el hueco se cierra suave (los de arriba
-  // bajan en vez de saltar).
+  // Sube un poco desde abajo y aparece; al irse baja y se desvanece.
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 520),
-    reverseDuration: const Duration(milliseconds: 320),
+    duration: const Duration(milliseconds: 380),
+    reverseDuration: const Duration(milliseconds: 240),
   )..forward();
 
   @override
@@ -187,108 +181,100 @@ class _PopupState extends State<_Popup> with SingleTickerProviderStateMixin {
   }
 
   static Color _color(PopupTone t) => switch (t) {
-        PopupTone.good => AppColors.scorifyButterfly,
-        PopupTone.bad => AppColors.scorifyNegative,
-        PopupTone.time => AppColors.scorifyPending,
+        PopupTone.good => const Color(0xFF22C55E),
+        PopupTone.bad => const Color(0xFFEF4444),
+        PopupTone.time => const Color(0xFFEAB308),
         PopupTone.info => AppColors.scorifyMint,
       };
 
   @override
   Widget build(BuildContext context) {
     final n = widget.item;
-    final slide = CurvedAnimation(parent: _c, curve: Curves.easeOutBack, reverseCurve: Curves.easeInCubic);
-    final fade = CurvedAnimation(parent: _c, curve: const Interval(0, 0.6, curve: Curves.easeOut), reverseCurve: Curves.easeIn);
-    final size = CurvedAnimation(parent: _c, curve: const Interval(0, 0.5, curve: Curves.easeOut), reverseCurve: const Interval(0.3, 1, curve: Curves.easeIn));
-    final fg = _color(n.tone);
+    final curve = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+    final size = CurvedAnimation(parent: _c, curve: const Interval(0, 0.5, curve: Curves.easeOut), reverseCurve: const Interval(0.4, 1, curve: Curves.easeIn));
+    final accent = _color(n.tone);
+    // Contraste invertido respecto de la pantalla: blanca en modo oscuro y
+    // casi negra en modo claro. Así se nota sin colores chillones.
+    final light = AppColors.isLight;
+    final bg = light ? const Color(0xFF14181F) : const Color(0xFFF7F8FA);
+    final fg = light ? Colors.white : const Color(0xFF0E1116);
+    final muted = light ? const Color(0xB3FFFFFF) : const Color(0xFF5B6472);
     final body = (n.body ?? "").trim();
+    final compact = body.isEmpty;
+
     final Widget leading = n.leading ??
-        Container(
-          width: 36,
-          height: 36,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: n.emoji != null ? AppColors.scorifyDeep : fg.withValues(alpha: 0.16),
-            borderRadius: BorderRadius.circular(Panel.radius),
+        (n.emoji != null
+            ? Text(n.emoji!, style: const TextStyle(fontSize: 18))
+            : Container(
+                width: 24,
+                height: 24,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
+                child: Icon(n.icon ?? Icons.notifications_rounded, color: Colors.white, size: 16),
+              ));
+
+    final pill = Material(
+      color: bg,
+      elevation: 10,
+      shadowColor: Colors.black.withValues(alpha: 0.5),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(compact ? 999 : 20)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () {
+          PopupStack.dismiss(n.id);
+          n.onTap?.call();
+        },
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(14, compact ? 11 : 12, compact ? 18 : 8, compact ? 11 : 12),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: compact ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+            children: [
+              leading,
+              const SizedBox(width: 10),
+              Flexible(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      n.title,
+                      maxLines: compact ? 3 : 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, height: 1.3, fontWeight: FontWeight.w600, color: fg),
+                    ),
+                    if (!compact) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        body,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontFamily: AppTypography.body, fontSize: 12.5, height: 1.3, color: muted),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (!compact)
+                InkResponse(
+                  onTap: () => PopupStack.dismiss(n.id),
+                  radius: 16,
+                  child: Padding(padding: const EdgeInsets.all(4), child: Icon(Icons.close_rounded, size: 16, color: muted)),
+                ),
+            ],
           ),
-          child: n.emoji != null
-              ? Text(n.emoji!, style: const TextStyle(fontSize: 16))
-              : Icon(n.icon ?? Icons.notifications_rounded, color: fg, size: 20),
-        );
+        ),
+      ),
+    );
+
     return SizeTransition(
       sizeFactor: size,
       axisAlignment: 1,
-      child: SlideTransition(
-        position: Tween(begin: const Offset(-1.15, 0), end: Offset.zero).animate(slide),
-        child: ScaleTransition(
-          scale: Tween(begin: 0.92, end: 1.0).animate(fade),
-          alignment: Alignment.centerLeft,
-          child: FadeTransition(
-            opacity: fade,
-            // Más claro que las tarjetas y con borde fino, para que se note
-            // que flota encima; los destacados llevan el borde de su color.
-            child: Material(
-              color: AppColors.scorifySurface2,
-              elevation: 12,
-              shadowColor: Colors.black,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(Panel.radius),
-                side: n.highlight ? BorderSide(color: fg, width: 1.5) : const BorderSide(color: Color(0x26FFFFFF)),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () {
-                  PopupStack.dismiss(n.id);
-                  n.onTap?.call();
-                },
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 10, 4, 10),
-                  child: Row(
-                    crossAxisAlignment: body.isEmpty ? CrossAxisAlignment.center : CrossAxisAlignment.start,
-                    children: [
-                      leading,
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              n.title,
-                              maxLines: body.isEmpty ? 3 : 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontFamily: AppTypography.body,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: n.highlight ? fg : AppColors.scorifyText,
-                              ),
-                            ),
-                            if (body.isNotEmpty) ...[
-                              const SizedBox(height: 2),
-                              Text(
-                                body,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontFamily: AppTypography.body, fontSize: 12, height: 1.3, color: AppColors.scorifyTextMuted),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      InkResponse(
-                        onTap: () => PopupStack.dismiss(n.id),
-                        radius: 16,
-                        child: Padding(
-                          padding: EdgeInsets.all(4),
-                          child: Icon(Icons.close_rounded, size: 16, color: AppColors.scorifyTextMuted),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
+      child: FadeTransition(
+        opacity: curve,
+        child: SlideTransition(
+          position: Tween(begin: const Offset(0, 0.6), end: Offset.zero).animate(curve),
+          child: ScaleTransition(scale: Tween(begin: 0.94, end: 1.0).animate(curve), child: pill),
         ),
       ),
     );

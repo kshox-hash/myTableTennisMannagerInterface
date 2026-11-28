@@ -1,5 +1,6 @@
 import "package:myttmi/features/shell/section_hubs.dart";
 import "package:myttmi/features/favorites/favorites_screen.dart";
+import "package:myttmi/core/ui/section_label.dart";
 import "package:myttmi/core/favorites/favorite_matches.dart";
 import "package:myttmi/core/ui/list_states.dart";
 import "package:myttmi/core/constants/match_status_labels.dart";
@@ -838,22 +839,27 @@ class _HomeScreenState extends State<HomeScreen>
                             builder: (context, favs, _) => Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                            // Partidos guardados en vivo, a la vista (marcador punto a punto).
-                            if (favs.isNotEmpty) SavedMatchesLive(favs: favs),
+                            // Partidos guardados en vivo, con su propio título (antes salían
+                            // pegados a "Mis inscripciones" sin decir qué eran).
+                            if (favs.isNotEmpty) ...[
+                              WebSectionLabel(
+                                "Partidos guardados",
+                                icon: Icons.favorite_rounded,
+                                count: favs.length,
+                                action: "Ver todos",
+                                onAction: () => Navigator.push(context, CyberPageRoute(builder: (_) => const FavoritesScreen())),
+                              ),
+                              const SizedBox(height: 10),
+                              SavedMatchesLive(favs: favs),
+                              const SizedBox(height: 6),
+                            ],
                             HomeOpenRows(
                               title: "Siguiendo",
                               emptyIcon: Icons.visibility_outlined,
-                              total: _following.length + (favs.isEmpty ? 0 : 1),
+                              total: _following.length,
                               emptyText: "Todavía no sigues campeonatos ni partidos.",
                               items: [
-                                if (favs.isNotEmpty)
-                                  HomeOpenItem(
-                                    name: "Partidos guardados",
-                                    when: "${favs.length} ${favs.length == 1 ? "partido" : "partidos"} en vivo",
-                                    icon: Icons.favorite_rounded,
-                                    onTap: () => Navigator.push(context, CyberPageRoute(builder: (_) => const FavoritesScreen())),
-                                  ),
-                                for (final f in _following.take(favs.isNotEmpty ? 2 : 3))
+                                for (final f in _following.take(3))
                                   HomeOpenItem(
                                     name: f.name,
                                     when: f.eventDate != null ? _whenShort(f.eventDate!) : "Fecha por definir",

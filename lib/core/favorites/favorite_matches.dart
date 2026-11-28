@@ -25,7 +25,9 @@ class FavoriteMatch {
 class FavoriteMatches {
   FavoriteMatches._();
 
-  static const max = 10;
+  // Tantos como caben en la vista más grande de "Partidos guardados" (6 a
+  // la vez); los que terminan se quitan solos. Igual que la web.
+  static const max = 6;
   static const _key = "myttm:favorite_matches";
   static const _viewKey = "myttm:favorite_matches_view";
 

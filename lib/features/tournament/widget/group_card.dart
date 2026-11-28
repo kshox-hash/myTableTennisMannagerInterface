@@ -122,10 +122,12 @@ class GroupCard extends StatelessWidget {
             ),
           if (matches.isNotEmpty) ...[
             const SizedBox(height: 8),
-            for (final m in live) _liveRow(m),
+            // Cada partido abre su detalle (ahí está ♥ Seguir); antes eran
+            // filas de solo lectura y no había cómo entrar desde el grupo.
+            for (final m in live) _tapToMatch(context, m, _liveRow(m)),
             for (var i = 0; i < rest.length; i++) ...[
               if (i > 0 || live.isEmpty) Divider(height: 1, thickness: 1, color: AppColors.scorifyHairline),
-              _vsRow(rest[i]),
+              _tapToMatch(context, rest[i], _vsRow(rest[i])),
             ],
           ] else
             const SizedBox(height: 8),
@@ -155,6 +157,14 @@ class GroupCard extends StatelessWidget {
     final p = name.trim().split(RegExp(r"\s+"));
     return p.length > 2 ? "${p.first} ${p[p.length - 2]}" : name;
   }
+
+  Widget _tapToMatch(BuildContext context, GroupMatchInfo m, Widget child) => Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: () => Navigator.pushNamed(context, AppRoutes.matchDetail, arguments: {"matchType": "group", "matchId": m.idMatch}),
+          child: child,
+        ),
+      );
 
   /// Partido en juego: franja roja tenue con "EN VIVO · SET N" y marcador tipo
   /// tablero — sets ganados en cuadritos y los puntos del set en juego al medio.

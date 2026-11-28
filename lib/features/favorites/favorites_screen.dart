@@ -11,7 +11,6 @@ import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/constants/app_typography.dart";
 import "package:myttmi/core/favorites/favorite_matches.dart";
 import "package:myttmi/core/ui/prism_background.dart";
-import "package:myttmi/core/ui/scoreboard.dart";
 import "package:myttmi/core/ui/top_header.dart";
 import "package:myttmi/features/player/api/player_api.dart";
 import "package:myttmi/features/player/models/tournament_match_model.dart";
@@ -365,16 +364,27 @@ class FavoriteLiveCard extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 6),
-        Text(
-          compact ? stage : "${d.tournamentName} · $stage",
+        SizedBox(height: compact ? 5 : 8),
+        // Campeonato en negrita y categoría · fase en la misma línea (dos
+        // líneas no cabían en la vista de 2 y el marcador se cortaba abajo).
+        Text.rich(
+          TextSpan(children: [
+            if (!compact)
+              TextSpan(
+                text: "${d.tournamentName} · ",
+                style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.scorifyInk),
+              ),
+            TextSpan(text: stage),
+          ]),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: AppTypography.bodyMuted.copyWith(fontSize: compact ? 11 : 12.5),
         ),
-        const Spacer(),
-        if (live)
-          _LiveScore(
+        SizedBox(height: compact ? 4 : 6),
+        Expanded(
+          child: Center(
+            child: live
+                ? _LiveScore(
             p1: d.player1Name,
             p2: d.player2Name,
             sets1: w1,
@@ -383,19 +393,19 @@ class FavoriteLiveCard extends StatelessWidget {
             setNo: setNo,
             compact: compact,
           )
-        else
-          Scoreboard(
-            player1: d.player1Name,
-            player2: d.player2Name,
-            sets1: done ? d.setsPlayer1 : null,
-            sets2: done ? d.setsPlayer2 : null,
-            winner: winner,
-            // En la vista de 4 o 6 no caben los puntos de cada set.
-            setScores: compact ? const [] : [for (final x in sets) (x.p1, x.p2)],
-            showScore: done,
-            nameSize: compact ? 12 : 14,
-            setsSize: compact ? 16 : 20,
+                : _ResultBoard(
+                    p1: d.player1Name,
+                    p2: d.player2Name,
+                    sets1: done ? d.setsPlayer1 : null,
+                    sets2: done ? d.setsPlayer2 : null,
+                    winner: winner,
+                    wo: d.status == "walkover",
+                    // En la vista de 4 o 6 no caben los puntos de cada set.
+                    setScores: compact || !done ? const [] : [for (final x in sets) (x.p1, x.p2)],
+                    compact: compact,
+                  ),
           ),
+        ),
         if (status != null) ...[
           SizedBox(height: compact ? 4 : 8),
           Row(
@@ -485,10 +495,11 @@ class _LiveScore extends StatelessWidget {
                 width: box,
                 height: box,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: AppColors.scorifySurface2, borderRadius: BorderRadius.circular(6)),
+                decoration: BoxDecoration(color: AppColors.scorifySurface3, borderRadius: BorderRadius.circular(6)),
                 child: ScoreBump("$sets",
                     style: TextStyle(fontFamily: AppTypography.display, fontSize: compact ? 12 : 14, fontWeight: FontWeight.w800, color: AppColors.scorifyText)),
               ),
+              const SizedBox(width: 8),
               SizedBox(
                 width: ptsW,
                 child: ScoreBump(pts == null ? "–" : "$pts",
@@ -505,13 +516,18 @@ class _LiveScore extends StatelessWidget {
           ),
         );
     final o = open;
-    return Column(
+    // Mismo panel que el resultado final (las dos tarjetas se ven iguales).
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12, vertical: compact ? 3 : 5),
+      decoration: BoxDecoration(color: AppColors.scorifySurface2.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(12)),
+      child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(children: [const Spacer(), head("SETS", box), head("PUNTOS", ptsW)]),
+        Row(children: [const Spacer(), head("SETS", box), const SizedBox(width: 8), head("PUNTOS", ptsW)]),
         row(p1, sets1, o?.$1, o != null && o.$1 > o.$2),
         row(p2, sets2, o?.$2, o != null && o.$2 > o.$1),
       ],
+      ),
     );
   }
 }
@@ -569,7 +585,7 @@ class _SavedMatchesLiveState extends State<SavedMatchesLive> {
         for (final f in _shown) ...[
           SizedBox(
             // 190: con la letra mínima de 11 ya no cabía en 178 (se desbordaba 6 px).
-            height: 190,
+            height: 204, // el marcador en vivo (sets + puntos) necesita algo más que el final
             child: FavoriteLiveCard(
               detail: _data[f],
               loading: _data[f] == null,
@@ -587,6 +603,116 @@ class _SavedMatchesLiveState extends State<SavedMatchesLive> {
           const SizedBox(height: 10),
         ],
       ],
+    );
+  }
+}
+
+/// Resultado (o "por jugar") en un panel propio: el ganador con su cuadro de
+/// sets en lima y el nombre fuerte; el otro apagado. Los puntos de cada set
+/// en columnas, resaltando quién ganó cada uno.
+class _ResultBoard extends StatelessWidget {
+  final String p1, p2;
+  final int? sets1, sets2;
+  final int? winner;
+  final bool wo;
+  final List<(int, int)> setScores;
+  final bool compact;
+  const _ResultBoard({
+    required this.p1,
+    required this.p2,
+    required this.sets1,
+    required this.sets2,
+    required this.winner,
+    required this.wo,
+    required this.setScores,
+    required this.compact,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    Widget row(int side) {
+      final name = side == 1 ? p1 : p2;
+      final sets = side == 1 ? sets1 : sets2;
+      final won = winner == side;
+      final lost = winner != null && !won;
+      final chip = compact ? 22.0 : 28.0;
+      return Padding(
+        padding: EdgeInsets.symmetric(vertical: compact ? 4 : 6),
+        child: Row(children: [
+          Expanded(
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: AppTypography.body,
+                fontSize: compact ? 12.5 : 14.5,
+                fontWeight: won ? FontWeight.w800 : FontWeight.w600,
+                color: lost ? AppColors.scorifyTextMuted : AppColors.scorifyInk,
+              ),
+            ),
+          ),
+          for (final s in setScores)
+            SizedBox(
+              width: 26,
+              child: Text(
+                "${side == 1 ? s.$1 : s.$2}",
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: AppTypography.body,
+                  fontSize: 13,
+                  fontWeight: (side == 1 ? s.$1 > s.$2 : s.$2 > s.$1) ? FontWeight.w800 : FontWeight.w500,
+                  color: (side == 1 ? s.$1 > s.$2 : s.$2 > s.$1) ? AppColors.scorifyInk : AppColors.scorifyTextFaint,
+                ),
+              ),
+            ),
+          if (sets != null) ...[
+          SizedBox(width: setScores.isEmpty ? 8 : 10),
+          Container(
+            width: chip,
+            height: chip,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: won ? AppColors.scorifyButterfly : AppColors.scorifySurface3,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              wo && won ? "W.O." : "$sets",
+              style: TextStyle(
+                fontFamily: AppTypography.display,
+                fontSize: wo && won ? 9 : (compact ? 13 : 16),
+                fontWeight: FontWeight.w800,
+                color: won ? AppColors.scorifyOnButterfly : (lost ? AppColors.scorifyTextMuted : AppColors.scorifyInk),
+              ),
+            ),
+          ),
+          ],
+        ]),
+      );
+    }
+
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12, vertical: compact ? 2 : 4),
+      decoration: BoxDecoration(
+        color: AppColors.scorifySurface2.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        row(1),
+        // Sin empezar: "vs" entre los dos (antes cuadritos con "–" que no decían nada).
+        if (sets1 == null && sets2 == null)
+          Row(children: [
+            Expanded(child: Divider(height: 1, thickness: 1, color: AppColors.scorifyHairline)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text("VS", style: TextStyle(fontFamily: AppTypography.body, fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 1, color: AppColors.scorifyTextFaint)),
+            ),
+            Expanded(child: Divider(height: 1, thickness: 1, color: AppColors.scorifyHairline)),
+          ])
+        else
+          Divider(height: 1, thickness: 1, color: AppColors.scorifyHairline),
+        row(2),
+      ]),
     );
   }
 }

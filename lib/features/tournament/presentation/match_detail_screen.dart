@@ -12,6 +12,7 @@ import "package:myttmi/core/constants/app_config.dart";
 import "package:myttmi/core/helpers/text_format.dart";
 
 import "package:flutter/material.dart";
+import "package:myttmi/core/ui/app_toast.dart";
 import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/constants/app_typography.dart";
 import "package:myttmi/core/constants/match_status_labels.dart";
@@ -126,7 +127,17 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                         icon: on ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                         label: on ? "Siguiendo" : "Seguir",
                         active: on,
-                        onTap: () => FavoriteMatches.toggle(widget.matchType, widget.matchId),
+                        // Mismo aviso que el corazón de las tarjetas (y que la web):
+                        // antes se pintaba rojo sin decir nada.
+                        onTap: () async {
+                          final ok = await FavoriteMatches.toggle(widget.matchType, widget.matchId);
+                          if (!context.mounted) return;
+                          if (!ok) {
+                            showToast(context, "Puedes guardar hasta ${FavoriteMatches.max} partidos.", error: true);
+                          } else if (!on) {
+                            showToast(context, "Partido guardado. Síguelo en vivo desde el ♥ del Inicio.");
+                          }
+                        },
                       );
                     },
                   ),

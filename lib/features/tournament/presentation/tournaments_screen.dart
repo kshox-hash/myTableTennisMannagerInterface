@@ -329,14 +329,21 @@ class _TournamentsScreenState extends State<TournamentsScreen>
                   style: AppTypography.bodyText,
                   decoration: _inputDeco(),
                   items: [
+                    // Una sola línea: en celulares angostos "Todas las regiones"
+                    // bajaba a una segunda línea y quedaba cortada.
                     const DropdownMenuItem(
                       value: "",
-                      child: Text("Todas las regiones"),
+                      // Se achica un poco si no cabe, en vez de cortarse ("Todas las regio…").
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text("Todas las regiones", maxLines: 1),
+                      ),
                     ),
                     ..._chileRegions.map(
                       (r) => DropdownMenuItem(
                         value: r,
-                        child: Text(r, overflow: TextOverflow.ellipsis),
+                        child: Text(r, maxLines: 1, overflow: TextOverflow.ellipsis),
                       ),
                     ),
                   ],

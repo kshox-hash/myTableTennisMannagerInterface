@@ -64,6 +64,7 @@ Future<bool> confirmAction(
             Row(
               children: [
                 Expanded(
+                  flex: 2,
                   child: AppButton.outline(
                     label: "Cancelar",
                     onPressed: () => Navigator.pop(ctx, false),
@@ -71,7 +72,10 @@ Future<bool> confirmAction(
                   ),
                 ),
                 const SizedBox(width: 10),
+                // Más ancho que "Cancelar": "INSCRIBIRME" o "ELIMINAR MI CUENTA" se
+                // cortaban ("INSCRIBIR…") con los dos botones del mismo ancho.
                 Expanded(
+                  flex: 3,
                   child: AppButton(
                     label: confirmLabel,
                     onPressed: () => Navigator.pop(ctx, true),
