@@ -1,3 +1,4 @@
+import "package:myttmi/features/profile/presentation/player_search_dialog.dart";
 import "package:myttmi/features/player/presentation/account_link_dialog.dart";
 import "package:myttmi/features/shell/settings_screen.dart";
 import "package:myttmi/features/referee/referee_scan_screen.dart";
@@ -340,6 +341,10 @@ class _AppShellState extends State<AppShell>
             () => AppColors.setLight(!AppColors.isLight),
           ),
           // Arbitrar a mano: escanear el QR que muestra el organizador.
+          DrawerItem(Icons.search_rounded, "Buscar jugador", () async {
+            final id = await showPlayerSearch(context);
+            if (id != null) _tabNav.currentState?.pushNamed(AppRoutes.playerProfile, arguments: {"userId": id});
+          }),
           DrawerItem(Icons.qr_code_scanner_rounded, "Arbitrar con QR",
               () => _tabNav.currentState?.push(CyberPageRoute(builder: (_) => const RefereeScanScreen()))),
         ],

@@ -1,12 +1,15 @@
 class PublicClub {
   final String idClub;
   final String name;
+  /// Tiene administrador: aprueba las solicitudes (sin él, se entra directo).
+  final bool verified;
 
-  PublicClub({required this.idClub, required this.name});
+  PublicClub({required this.idClub, required this.name, this.verified = false});
 
   factory PublicClub.fromJson(Map<String, dynamic> json) => PublicClub(
     idClub: (json["id_club"] ?? "").toString(),
     name: (json["name"] ?? "").toString(),
+    verified: json["verified"] == true,
   );
 }
 

@@ -124,6 +124,7 @@ class PublicPlayerProfile {
   final String? gender;
   final String? avatarUrl;
   final PlayerStats stats;
+  final int tournamentsCount;
 
   PublicPlayerProfile({
     required this.idUser,
@@ -132,6 +133,7 @@ class PublicPlayerProfile {
     this.gender,
     this.avatarUrl,
     required this.stats,
+    this.tournamentsCount = 0,
   });
 
   factory PublicPlayerProfile.fromJson(Map<String, dynamic> json) {
@@ -147,6 +149,7 @@ class PublicPlayerProfile {
       gender: json["gender"] as String?,
       avatarUrl: json["avatar_url"] as String?,
       stats: PlayerStats.fromJson(json["stats"] as Map<String, dynamic>?),
+      tournamentsCount: int.tryParse("${json["tournaments_count"] ?? 0}") ?? 0,
     );
   }
 }

@@ -6,8 +6,7 @@ import "package:myttmi/core/storage/session_storage.dart";
 import "package:myttmi/core/ui/list_states.dart";
 import "package:myttmi/core/ui/match_list.dart";
 import "package:myttmi/core/constants/app_typography.dart";
-import "package:myttmi/features/profile/api/profile_api.dart";
-import "package:myttmi/features/profile/models/profile_model.dart";
+import "package:myttmi/features/stats/models/performance_model.dart";
 import "package:myttmi/core/ui/prism_background.dart";
 import "package:myttmi/core/ui/top_header.dart";
 import "package:myttmi/features/player/api/player_api.dart";
@@ -34,14 +33,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
   bool _hasMore = true;
   String? _error;
   // Totales para el resumen de arriba (no dependen de cuántos se cargaron).
-  PlayerStats? _stats;
+  WonLost? _stats;
 
   @override
   void initState() {
     super.initState();
     _refresh();
-    ProfileApi().getStats().then((s) {
-      if (mounted) setState(() => _stats = s);
+    // Los mismos números que Rendimiento (todos los partidos reales).
+    _api.getPerformance().then((p) {
+      if (mounted) setState(() => _stats = p.matches);
     }).catchError((_) {});
   }
 
@@ -154,11 +154,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
           if (st != null) ...[
             Row(
               children: [
-                stat("${st.matchesPlayed}", "Partidos", AppColors.scorifyText),
+                stat("${st.total}", "Partidos", AppColors.scorifyText),
                 sep(),
-                stat("${st.matchesWon}", "Ganados", AppColors.scorifyButterfly),
+                stat("${st.won}", "Ganados", AppColors.scorifyButterfly),
                 sep(),
-                stat("${st.matchesLost}", "Perdidos", AppColors.scorifyNegative),
+                stat("${st.lost}", "Perdidos", AppColors.scorifyNegative),
               ],
             ),
             const SizedBox(height: 16),

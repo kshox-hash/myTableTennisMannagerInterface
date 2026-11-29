@@ -1,7 +1,8 @@
+import "package:myttmi/core/helpers/search_text.dart";
 import "package:myttmi/core/ui/effects.dart";
 import "package:myttmi/core/ui/panel_style.dart";
-import "package:myttmi/core/clubs/club_crests.dart";
-import "package:myttmi/core/ui/player_actions.dart";
+import "package:myttmi/core/ui/sets_pill.dart";
+import "package:myttmi/features/tournament/widget/pro_match_card.dart";
 import "package:flutter/material.dart";
 import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/constants/app_typography.dart";
@@ -15,15 +16,22 @@ import "package:myttmi/routes/app_routes.dart";
 class GroupCard extends StatelessWidget {
   final GroupFullView group;
   final String? myUserId;
-  final bool isMyGroup;
   /// Cuántos clasifican a la llave por grupo (null = no se sabe).
   final int? qualifiers;
   /// La categoría tiene Plata: el puesto siguiente va a la llave de Plata.
   final bool hasSilver;
-  const GroupCard({super.key, required this.group, this.myUserId, this.isMyGroup = false, this.qualifiers, this.hasSilver = false});
+  /// Resalta mi fila y mi nombre en los partidos ("Mi categoría", como la web).
+  final bool highlightMe;
+
+  /// Texto buscado: resalta a los jugadores que coinciden.
+  final String highlight;
+  bool _marked(String? id) =>
+      id != null && ((highlightMe && id == myUserId) || (highlight.trim().isNotEmpty && matchesSearch(group.nameFor(id), highlight)));
+
+  const GroupCard({super.key, required this.group, this.myUserId, this.highlightMe = false, this.highlight = "", this.qualifiers, this.hasSilver = false});
 
   static const _silver = Color(0xFFC0C7CF); // Plata (igual que la web)
-  static Color get _gold => AppColors.scorifyButterfly; // clasifica: lima de la web
+  static Color get _gold => AppColors.scorifyMatchFill; // clasifica (como la web)
 
   // "GR-3" → "Grupo 3"
   static String _label(String name) {
@@ -45,7 +53,6 @@ class GroupCard extends StatelessWidget {
         final pb = standing[b.idUser]?.position ?? b.groupPosition ?? 999;
         return pa.compareTo(pb);
       });
-    final anyPlayed = group.standings.any((s) => s.played > 0);
     final matches = group.matches.toList()
       ..sort((a, b) {
         final r = (a.round ?? 0).compareTo(b.round ?? 0);
@@ -54,13 +61,6 @@ class GroupCard extends StatelessWidget {
 
     Widget stat(String v, {double w = 28, TextStyle? style}) =>
         SizedBox(width: w, child: Text(v, textAlign: TextAlign.center, style: style ?? _num));
-    // Los botones de cada jugador (ver recorrido) solo existen dentro de
-    // "Partidos": fuera de ahí la columna no se reserva. Antes el encabezado
-    // guardaba 24 px aunque los botones no estuvieran y PJ/G/P quedaban
-    // corridos respecto de los números.
-    // Sin el trofeo por fila (ensuciaba la tabla): tocar al jugador abre su perfil.
-    const hasActions = false;
-
     final playedCount = matches.where((m) => m.status == "played" || m.status == "walkover").length;
     // En vivo = sin terminar y con puntos cargados (igual que la web; tener
     // mesa asignada solo no basta).
@@ -73,7 +73,7 @@ class GroupCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.scorifyCardFill,
-        border: Border.all(color: isMyGroup ? AppColors.scorifyMint.withValues(alpha: 0.5) : AppColors.scorifyHairline),
+        border: Border.all(color: AppColors.scorifyHairline),
         borderRadius: BorderRadius.circular(Panel.radius),
       ),
       clipBehavior: Clip.antiAlias,
@@ -83,13 +83,9 @@ class GroupCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
             child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-              Text(_label(group.groupName), style: TextStyle(fontFamily: AppTypography.display, fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.scorifyInk)),
-              if (isMyGroup) ...[
-                const SizedBox(width: 8),
-                Text("Tu grupo", style: TextStyle(fontFamily: AppTypography.body, fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.scorifyMint)),
-              ],
+              Text(_label(group.groupName), style: TextStyle(fontFamily: AppTypography.display, fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.scorifyText)),
               const Spacer(),
-              Text("$playedCount de ${matches.length} jugados",
+              Text(playedCount == matches.length && playedCount > 0 ? "Terminado" : "$playedCount de ${matches.length} jugados",
                   style: TextStyle(fontFamily: AppTypography.body, fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.scorifyTextMuted)),
             ]),
           ),
@@ -97,36 +93,23 @@ class GroupCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
             child: Row(
               children: [
-                SizedBox(width: 22, child: Text("#", style: _head)),
+                SizedBox(width: 32, child: Text("#", style: _head)),
                 Expanded(child: Text("JUGADOR", style: _head)),
-                stat("PJ", style: _head),
-                stat("PG", style: _head),
-                const SizedBox(width: 6),
-                SizedBox(width: 50, child: Text("SETS", textAlign: TextAlign.center, style: _head)),
+                stat("PJ", w: 40, style: _head),
+                stat("PG", w: 40, style: _head),
+                SizedBox(width: 72, child: Text("SETS", textAlign: TextAlign.center, style: _head)),
               ],
             ),
           ),
           for (var i = 0; i < members.length; i++)
-            _memberRow(context, members[i], i, standing[members[i].idUser], anyPlayed, stat, hasActions),
-          if (qualifiers != null && qualifiers! > 0 && anyPlayed)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: Wrap(
-                spacing: 14,
-                runSpacing: 6,
-                children: [
-                  _ruleChip(_gold, hasSilver ? "Clasifica a Oro" : "Clasifica a la llave"),
-                  if (hasSilver) _ruleChip(_silver, "Clasifica a Plata"),
-                ],
-              ),
-            ),
+            _memberRow(context, members[i], i, standing[members[i].idUser], stat),
           if (matches.isNotEmpty) ...[
             const SizedBox(height: 8),
             // Cada partido abre su detalle (ahí está ♥ Seguir); antes eran
             // filas de solo lectura y no había cómo entrar desde el grupo.
             for (final m in live) _tapToMatch(context, m, _liveRow(m)),
             for (var i = 0; i < rest.length; i++) ...[
-              if (i > 0 || live.isEmpty) Divider(height: 1, thickness: 1, color: AppColors.scorifyHairline),
+              if (i > 0 || live.isEmpty) Divider(height: 1, thickness: 1, color: AppColors.isLight ? const Color(0xFFC7C7C7) : AppColors.scorifyHairline),
               _tapToMatch(context, rest[i], _vsRow(rest[i])),
             ],
           ] else
@@ -218,48 +201,60 @@ class GroupCard extends StatelessWidget {
   /// "Jugador A  vs  Jugador B" (o el resultado en sets si ya se jugó).
   Widget _vsRow(GroupMatchInfo m) {
     final played = m.status == "played" || m.status == "walkover";
-    final wo = m.status == "walkover";
     final w1 = played && m.winnerId == m.player1Id;
     final w2 = played && m.winnerId == m.player2Id;
-    final mid = !played ? "vs" : (wo ? "W.O." : "${m.setsPlayer1} - ${m.setsPlayer2}");
+    Widget name(String? id, TextAlign align, TextStyle style) {
+      final mine = _marked(id);
+      final text = Text(_short(group.nameFor(id)), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: align, style: style);
+      return Expanded(
+        child: mine
+            ? Container(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                decoration: BoxDecoration(color: AppColors.scorifyButterfly.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(4)),
+                child: text,
+              )
+            : text,
+      );
+    }
+
+    TextSpan n(String t, Color c) => TextSpan(text: t, style: _numStrong.copyWith(fontSize: 12, fontWeight: FontWeight.w700, color: c));
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(children: [
-        Expanded(child: Text(group.nameFor(m.player1Id), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right, style: _vsName(w1, dim: played && !w1))),
-        SizedBox(
-          width: 56,
-          child: Text(mid, textAlign: TextAlign.center, style: played ? _numStrong : _numMuted.copyWith(fontWeight: FontWeight.w700)),
+        name(m.player1Id, TextAlign.right, _vsName(w1, dim: played && !w1)),
+        const SizedBox(width: 8),
+        Container(
+          constraints: const BoxConstraints(minWidth: 52),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          decoration: played ? BoxDecoration(color: AppColors.scorifySurface2, borderRadius: BorderRadius.circular(6)) : null,
+          child: played
+              ? Text.rich(
+                  TextSpan(children: [
+                    n("${m.setsPlayer1}", w1 ? AppColors.scorifyButterfly : AppColors.scorifyText),
+                    n(" - ", AppColors.scorifyTextMuted),
+                    n("${m.setsPlayer2}", w2 ? AppColors.scorifyButterfly : AppColors.scorifyText),
+                  ]),
+                  textAlign: TextAlign.center,
+                )
+              : Text("vs", textAlign: TextAlign.center, style: _numMuted.copyWith(fontWeight: FontWeight.w700)),
         ),
-        Expanded(child: Text(group.nameFor(m.player2Id), maxLines: 1, overflow: TextOverflow.ellipsis, style: _vsName(w2, dim: played && !w2))),
+        const SizedBox(width: 8),
+        name(m.player2Id, TextAlign.left, _vsName(w2, dim: played && !w2)),
       ]),
     );
   }
 
-  static const double _actionsW = 28;
-
-  static Widget _ruleChip(Color color, String text) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-          const SizedBox(width: 6),
-          Text(text, style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.scorifyTextFaint)),
-        ],
-      );
-
-  Widget _memberRow(BuildContext context, GroupMemberInfo m, int i, GroupStandingInfo? s, bool anyPlayed,
-      Widget Function(String, {double w, TextStyle style}) stat, bool hasActions) {
-    final me = m.idUser == myUserId;
+  Widget _memberRow(BuildContext context, GroupMemberInfo m, int i, GroupStandingInfo? s,
+      Widget Function(String, {double w, TextStyle style}) stat) {
+    final me = _marked(m.idUser);
     final pos = s?.position ?? i + 1;
-    final q = qualifiers;
-    // Zona: con resultados (o ya definido). Antes de jugar el orden es el
-    // del sorteo y marcar "clasifica" confundiría.
-    final decided = s?.qualifiedToBracket == true;
-    final inGold = decided || (anyPlayed && q != null && pos <= q);
-    final inSilver = !inGold && anyPlayed && hasSilver && q != null && pos == q + 1;
-    final zone = inGold ? _gold : (inSilver ? _silver : null);
+    // Igual que la web: lima quien ya clasificó; plateado el puesto de Plata.
+    final q = s?.qualifiedToBracket == true;
+    final silver = !q && hasSilver && pos == (qualifiers ?? 2) + 1;
     return Material(
-      // Filas alternadas (como la web) y la mía en celeste tenue.
-      color: me ? AppColors.scorifyMint.withValues(alpha: 0.10) : (i.isEven ? AppColors.scorifySurface2.withValues(alpha: 0.55) : Colors.transparent),
+      color: me
+          ? AppColors.scorifyButterfly.withValues(alpha: 0.15)
+          : (i.isOdd ? AppColors.scorifyText.withValues(alpha: 0.03) : Colors.transparent),
       child: InkWell(
         onTap: () => Navigator.pushNamed(
           context,
@@ -267,76 +262,54 @@ class GroupCard extends StatelessWidget {
           arguments: {"userId": m.idUser, "playerName": m.displayName},
         ),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
           child: Row(
             children: [
-              // Posición en círculo (como la web): lima clasifica, plateado Plata.
-              Container(
-                width: 20,
-                height: 20,
-                margin: const EdgeInsets.only(right: 2),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: zone ?? Colors.transparent, shape: BoxShape.circle),
-                child: Text("${s?.position ?? i + 1}",
-                    style: TextStyle(
-                        fontFamily: AppTypography.body,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: zone != null ? const Color(0xFF16210A) : AppColors.scorifyTextMuted)),
+              SizedBox(
+                width: 32,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    width: 20,
+                    height: 20,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: q ? _gold : (silver ? _silver : Colors.transparent), shape: BoxShape.circle),
+                    child: Text("$pos",
+                        style: TextStyle(
+                            fontFamily: AppTypography.body,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: q ? AppColors.scorifyOnButterfly : (silver ? Colors.black : AppColors.scorifyTextMuted))),
+                  ),
+                ),
               ),
-              // Sin avatar con la inicial (pedido): basta el escudo del club, abajo.
-              const SizedBox(width: 6),
+              CrestOrInitial(idUser: m.idUser, name: m.displayName, background: AppColors.scorifySurface2),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      me ? "${m.displayName} (tú)" : m.displayName,
+                      _short(m.displayName),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      // Jerarquía: quien clasifica (o soy yo) en blanco fuerte; el resto, apagado.
-                      style: TextStyle(
-                        fontFamily: AppTypography.body,
-                        fontSize: 13.5,
-                        fontWeight: zone != null || me ? FontWeight.w700 : FontWeight.w500,
-                        color: zone != null || me ? AppColors.scorifyText : AppColors.scorifyTextMuted,
-                      ),
+                      style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.scorifyText),
                     ),
-                    // Club con su escudo (como en la web).
-                    ClubLine(
-                      idUser: m.idUser,
-                      club: m.clubName,
-                      style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, color: AppColors.scorifyTextMuted),
-                    ),
+                    if ((m.clubName ?? "").trim().isNotEmpty)
+                      Text(m.clubName!.trim(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, color: AppColors.scorifyTextMuted)),
                   ],
                 ),
               ),
-              stat("${s?.played ?? 0}", style: _numMuted.copyWith(fontSize: 13)),
-              stat("${s?.won ?? 0}", style: _numStrong),
-              const SizedBox(width: 6),
-              // Sets a favor : en contra, en cajita (como la web).
-              Container(
-                width: 50,
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: AppColors.scorifySurface2, borderRadius: BorderRadius.circular(4)),
-                child: Text.rich(TextSpan(children: [
-                  TextSpan(text: "${s?.setsFor ?? 0}", style: (s?.setsFor ?? 0) > 0 ? _numStrong : _numMuted),
-                  TextSpan(text: " : ", style: _numMuted),
-                  TextSpan(text: "${s?.setsAgainst ?? 0}", style: (s?.setsAgainst ?? 0) > 0 ? _numStrong : _numMuted),
-                ])),
-              ),
-              if (hasActions)
-                SizedBox(
-                  width: _actionsW,
-                  child: PlayerActions(playerId: m.idUser, playerName: m.displayName, showProfile: false),
-                ),
+              stat("${s?.played ?? 0}", w: 40, style: _numMuted.copyWith(fontSize: 14)),
+              stat("${s?.won ?? 0}", w: 40, style: _numStrong.copyWith(fontSize: 14, fontWeight: FontWeight.w600)),
+              SizedBox(width: 72, child: Center(child: SetsPill(s?.setsFor ?? 0, s?.setsAgainst ?? 0))),
             ],
           ),
         ),
       ),
     );
   }
-
 }
-

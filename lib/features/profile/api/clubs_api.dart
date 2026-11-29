@@ -65,13 +65,26 @@ class ClubsApi {
     return MyClubRequest.fromJson(data as Map<String, dynamic>);
   }
 
-  Future<void> requestJoin(String idClub) async {
+  /// true = quedó en el club al tiro (sin administrador que apruebe).
+  Future<bool> requestJoin(String idClub) async {
     final uri = Uri.parse("$baseUrl${Endpoints.clubJoin(idClub)}");
     final res = await apiHttp.post(uri, headers: await _headers()).timeout(const Duration(seconds: 60));
 
     if (res.statusCode != 201 && res.statusCode != 200) {
       final decoded = jsonDecode(res.body) as Map<String, dynamic>?;
       throw Exception(decoded?["message"] ?? "No se pudo enviar la solicitud");
+    }
+    final data = (jsonDecode(res.body) as Map<String, dynamic>)["data"];
+    return data is Map && data["joined"] == true;
+  }
+
+  /// Salir del club actual.
+  Future<void> leaveMyClub() async {
+    final uri = Uri.parse("$baseUrl${Endpoints.clubMyMembership}");
+    final res = await apiHttp.delete(uri, headers: await _headers()).timeout(const Duration(seconds: 60));
+    if (res.statusCode != 200) {
+      final decoded = jsonDecode(res.body) as Map<String, dynamic>?;
+      throw Exception(decoded?["message"] ?? "No se pudo salir del club");
     }
   }
 

@@ -432,7 +432,7 @@ class _FilterChip extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: selected ? AppColors.scorifyMint : AppColors.scorifyInput,
           borderRadius: BorderRadius.circular(99),
@@ -441,8 +441,8 @@ class _FilterChip extends StatelessWidget {
           label,
           style: TextStyle(
             fontFamily: AppTypography.body,
-            fontSize: 12.5,
-            fontWeight: FontWeight.w700,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
             color: selected ? AppColors.scorifyOnMint : AppColors.scorifyTextMuted,
           ),
         ),
@@ -474,7 +474,7 @@ class _TournamentCard extends StatelessWidget {
 
     final date = DateTime.tryParse(t.eventDate ?? "");
     String day(String? d) => (d ?? "").length >= 10 ? d!.substring(0, 10) : (d ?? "");
-    final multiDay = t.endDate != null && day(t.endDate) != day(t.eventDate);
+    final multiDay = day(t.endDate).isNotEmpty && day(t.endDate) != day(t.eventDate);
     const months = ["ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC"];
     final faded = status == _Status.finished;
 

@@ -1,4 +1,3 @@
-import "package:myttmi/core/ui/effects.dart";
 import "package:myttmi/core/helpers/search_text.dart";
 import "package:myttmi/core/ui/motion.dart";
 import "dart:async";
@@ -26,6 +25,9 @@ import "package:myttmi/features/player/models/bracket_view_model.dart";
 import "package:myttmi/features/player/models/tournament_match_model.dart";
 import "package:myttmi/features/tournament/widget/bracket_tree_view.dart";
 import "package:myttmi/features/tournament/widget/group_card.dart";
+import "package:myttmi/features/tournament/widget/pro_match_card.dart";
+import "package:myttmi/core/constants/app_config.dart";
+import "package:share_plus/share_plus.dart";
 import "package:myttmi/routes/app_routes.dart";
 
 // Como la web: ya no hay lista suelta de "Partidos"; los partidos se ven
@@ -96,6 +98,19 @@ class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
   // La lista espera a saber la categoría inicial (si no, pedía todo y
   // enseguida volvía a pedir solo la mía).
   bool _catsLoaded = false;
+  // Todos / Programados / Finalizados y el buscador, como la web.
+  int _status = 0;
+  String _q = "";
+
+  String get _title {
+    final label = _cats.where((c) => c.id == _cat).map((c) => c.label).firstOrNull;
+    return "Partidos · ${label ?? widget.tournamentName}";
+  }
+
+  Future<void> _share() => SharePlus.instance.share(ShareParams(
+        text: "${AppConfig.webBaseUrl}/torneos/${widget.tournamentId}?tab=partidos${_cat == null ? "" : "&category=$_cat"}",
+        subject: "Partidos · ${widget.tournamentName}",
+      ));
 
   @override
   void initState() {
@@ -175,6 +190,20 @@ class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
     }
   }
 
+  List<Widget> _tabs() {
+    final ms = _allMatches.where((m) => _cat == null || m.idCategory == _cat);
+    final groups = {for (final m in ms) if (m.matchType == "group") "${m.idCategory}|${m.groupName}"}.length;
+    final rounds = {for (final m in ms) if (m.matchType == "bracket") "${m.idCategory}|${m.round}"}.length;
+    if (groups == 0 || rounds == 0) return const [];
+    return [
+      const SizedBox(height: 14),
+      Wrap(spacing: 6, children: [
+        _Pill(label: "Grupos", count: groups, selected: _mode == _ViewMode.groups, onTap: () => _setMode(_ViewMode.groups)),
+        _Pill(label: "Llaves", count: rounds, selected: _mode == _ViewMode.bracket, onTap: () => _setMode(_ViewMode.bracket)),
+      ]),
+    ];
+  }
+
   void _setMode(_ViewMode mode) {
     if (mode == _ViewMode.bracket && !_hasBracket) {
       showToast(context, "La llave se habilita cuando terminen los grupos.", error: true);
@@ -204,28 +233,39 @@ class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
                     child: _HeaderButton(icon: Icons.arrow_back_rounded, label: "Volver"),
                   ),
                   const Spacer(),
+                  TapFeedback(onTap: _share, child: _HeaderButton(icon: Icons.share_outlined, label: "Compartir")),
+                  const SizedBox(width: 8),
                   // Jugadores inscritos (antes era un botón en cada fila de categoría).
                   TapFeedback(
                     onTap: () => Navigator.pushNamed(context, AppRoutes.tournamentPlayers, arguments: {
                       "tournamentId": widget.tournamentId,
                       "tournamentName": widget.tournamentName,
                     }),
-                    child: _HeaderButton(icon: Icons.people_alt_rounded, label: "Jugadores", accent: true),
+                    child: _HeaderButton(icon: Icons.people_alt_rounded, label: "", accent: true),
                   ),
                 ]),
                 const SizedBox(height: 14),
-                Text("Grupos y llaves", style: AppTypography.h1.copyWith(fontSize: 24)),
-                const SizedBox(height: 2),
-                Text(widget.tournamentName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.bodyMuted.copyWith(fontSize: 13)),
+                Text(_title, style: AppTypography.h1.copyWith(fontSize: 21)),
                 const SizedBox(height: 14),
-                // Como la web: las pestañas aparecen solo cuando hay más de una
-                // (Llaves recién cuando existe la llave; antes salía con candado).
-                if (_hasBracket)
-                  SlidingSegmented(
-                    labels: const ["Grupos", "Llaves"],
-                    selected: _mode == _ViewMode.bracket ? 1 : 0,
-                    onTap: (i) => _setMode(i == 1 ? _ViewMode.bracket : _ViewMode.groups),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final (i, l) in const ["Todos", "Programados", "Finalizados"].indexed)
+                    _Pill(label: l, selected: _status == i, onTap: () => setState(() => _status = i)),
+                ]),
+                const SizedBox(height: 12),
+                TextField(
+                  onChanged: (v) => setState(() => _q = v),
+                  style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, color: AppColors.scorifyText),
+                  decoration: InputDecoration(
+                    hintText: "Buscar jugador...",
+                    hintStyle: TextStyle(fontFamily: AppTypography.body, fontSize: 14, color: AppColors.scorifyTextMuted),
+                    filled: true,
+                    fillColor: AppColors.scorifySurface2,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    enabledBorder: OutlineInputBorder(borderSide: BorderSide.none, borderRadius: BorderRadius.circular(6)),
+                    focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppColors.scorifyMint, width: 2), borderRadius: BorderRadius.circular(6)),
                   ),
+                ),
                 // Una sola línea de filtros: categoría a la izquierda y, en la
                 // lista de partidos, el estado a la derecha (antes eran dos
                 // filas de chips y se veía amontonado).
@@ -240,6 +280,7 @@ class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
                     }),
                   ),
                 ],
+                ..._tabs(),
                 const SizedBox(height: 14),
               ],
               // Se espera a saber la categoría: si no, Grupos pedía primero los
@@ -275,7 +316,7 @@ class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
                         if (_mode == _ViewMode.bracket) {
                           return _BracketByCategory(matches: matches, rankingLevel: _rankingLevel);
                         }
-                        return _GroupsByCategory(tournamentId: widget.tournamentId, matches: matches);
+                        return _GroupsByCategory(tournamentId: widget.tournamentId, matches: matches, status: _status, search: _q);
                       },
                     ),
                   ),
@@ -512,16 +553,16 @@ class _Player extends StatelessWidget {
 class _GroupsByCategory extends StatefulWidget {
   final String tournamentId;
   final List<TournamentMatch> matches;
-  const _GroupsByCategory({required this.tournamentId, required this.matches});
+  /// 0 todos · 1 programados · 2 finalizados.
+  final int status;
+  final String search;
+  const _GroupsByCategory({required this.tournamentId, required this.matches, required this.status, required this.search});
 
   @override
   State<_GroupsByCategory> createState() => _GroupsByCategoryState();
 }
 
 class _GroupsByCategoryState extends State<_GroupsByCategory> {
-  /// Buscador: por jugador o por grupo ("3", "Grupo 3").
-  String _q = "";
-
   final _api = PlayerApi();
   late Future<List<(String label, CategoryGroupsView view)>> _future;
 
@@ -545,9 +586,6 @@ class _GroupsByCategoryState extends State<_GroupsByCategory> {
   static String _sig(List<TournamentMatch> ms) => [
         for (final m in ms) "${m.idMatch}:${m.status}:${m.tableNumber}:${m.winnerId}:${m.setScores.join(",")}",
       ].join("|");
-
-  /// Grupo elegido en la barra de grupos (null = todos).
-  String? _only;
 
   // Una sola vez (antes se pedía en cada redibujo, p. ej. al escribir en el
   // buscador, y la lista parpadeaba sin "mi grupo").
@@ -613,124 +651,129 @@ class _GroupsByCategoryState extends State<_GroupsByCategory> {
           builder: (context, userSnap) {
             final myUserId = userSnap.data;
             // Sin importar mayúsculas, tildes ni el orden de las palabras.
-            final q = foldSearch(_q).replaceFirst(RegExp(r"^grupos*"), "");
-            bool hit(GroupFullView g) =>
-                q.isEmpty ||
-                foldSearch(g.groupName).replaceFirst(RegExp(r"^gr-?"), "") == q ||
-                g.members.any((m) => matchesSearch(m.displayName, q));
-            // Mi grupo primero; después el resto en su orden.
-            List<GroupFullView> ordered(List<GroupFullView> gs) {
-              final mine = gs.where((g) => myUserId != null && g.members.any((m) => m.idUser == myUserId));
-              return [...mine, ...gs.where((g) => !mine.contains(g))].where(hit).toList();
-            }
-            // Se calcula una sola vez por dibujo (antes se reordenaba cada
-            // categoría unas 6 veces).
-            final byCat = [for (final c in categories) (c, ordered(c.$2.groups))];
-            final anyHit = byCat.any((c) => c.$2.isNotEmpty);
-            final totalGroups = byCat.fold<int>(0, (n, c) => n + c.$2.length);
+            final q = foldSearch(widget.search);
+            // En su orden, como la web.
+            final byCat = [
+              for (final c in categories)
+                (c, c.$2.groups.where((g) => q.isEmpty || g.members.any((m) => matchesSearch(m.displayName, q))).toList()),
+            ];
             final multiCat = byCat.where((c) => c.$2.isNotEmpty).length > 1;
-            // Lista perezosa: solo se dibujan los grupos que están en pantalla
-            // (con 33 grupos antes se armaban todas las tablas y partidos de
-            // una). La barra de grupos ahora muestra solo el elegido.
+            // Lista perezosa: solo se dibujan los grupos que están en pantalla.
             final items = <Widget Function()>[];
-            for (final (cat, gs) in byCat) {
-              final shown = _only == null ? gs : gs.where((g) => g.idGroup == _only).toList();
-              if (shown.isEmpty) continue;
-              if (multiCat) items.add(() => _CategoryTitle(cat.$1));
-              for (final g in shown) {
-                final card = GroupCard(
-                  group: g,
-                  myUserId: myUserId,
-                  isMyGroup: myUserId != null && g.members.any((m) => m.idUser == myUserId),
-                  qualifiers: cat.$2.qualifiersPerGroup,
-                  hasSilver: cat.$2.hasSilver,
-                );
-                items.add(() => Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      // Al saltar a un grupo desde los chips, la tarjeta destella.
-                      child: _only == g.idGroup ? FlashOnMount(key: ValueKey("flash-${g.idGroup}"), child: card) : card,
-                    ));
+            if (widget.status == 0) {
+              for (final (cat, gs) in byCat) {
+                if (gs.isEmpty) continue;
+                if (multiCat) items.add(() => _CategoryTitle(cat.$1));
+                for (final g in gs) {
+                  items.add(() => Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: GroupCard(
+                          group: g,
+                          myUserId: myUserId,
+                          highlight: widget.search,
+                          qualifiers: cat.$2.qualifiersPerGroup,
+                          hasSilver: cat.$2.hasSilver,
+                        ),
+                      ));
+                }
+              }
+            } else {
+              // Con filtro se listan solo esos partidos, grupo por grupo.
+              for (final (cat, _) in byCat) {
+                final ms = widget.matches.where((m) {
+                  final done = m.status == "played" || m.status == "walkover";
+                  return m.matchType == "group" &&
+                      m.categoryLabel == cat.$1 &&
+                      (widget.status == 2 ? done : m.status == "scheduled") &&
+                      (q.isEmpty || matchesSearch(m.player1Name, q) || matchesSearch(m.player2Name, q));
+                }).toList();
+                if (ms.isEmpty) continue;
+                if (categories.length > 1) items.add(() => _CategoryTitle(cat.$1));
+                for (final g in cat.$2.groups) {
+                  final own = ms.where((m) => m.groupName == g.groupName).toList()..sort((a, b) => a.matchNumber.compareTo(b.matchNumber));
+                  if (own.isEmpty) continue;
+                  items.add(() => Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(_groupLabel(g.groupName),
+                            style: TextStyle(fontFamily: AppTypography.display, fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.scorifyText)),
+                      ));
+                  for (final m in own) {
+                    items.add(() => Padding(padding: const EdgeInsets.only(bottom: 16), child: _filteredCard(context, m)));
+                  }
+                }
               }
             }
-            void jumpTo(GroupFullView g) => setState(() => _only = _only == g.idGroup ? null : g.idGroup);
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Buscador: ir directo a una persona o a un grupo.
-                TextField(
-                  onChanged: (v) => setState(() => _q = v),
-                  style: TextStyle(fontFamily: AppTypography.body, fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.scorifyText),
-                  decoration: InputDecoration(
-                    hintText: "Nombre del jugador o N° de grupo",
-                    hintStyle: TextStyle(fontFamily: AppTypography.body, fontSize: 14.5, fontWeight: FontWeight.w500, color: AppColors.scorifyTextMuted),
-                    prefixIcon: Icon(Icons.search_rounded, color: AppColors.scorifyMint, size: 21),
-                    filled: true,
-                    fillColor: AppColors.scorifyInput,
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                    enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppColors.scorifyCardBorder), borderRadius: BorderRadius.circular(Panel.buttonRadius)),
-                    focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppColors.scorifyMint, width: 1.5), borderRadius: BorderRadius.circular(Panel.buttonRadius)),
-                  ),
-                ),
-                // Barra de grupos (fija arriba): con muchos grupos, saltar a uno de un toque.
-                if (totalGroups > 3) ...[
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    height: 36,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      children: [
-                        if (_only != null)
-                          Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: _GroupChip(label: "Todos", mine: false, selected: false, onTap: () => setState(() => _only = null)),
-                          ),
-                        for (final (cat, gs) in byCat)
-                          if (gs.isNotEmpty) ...[
-                            if (multiCat)
-                              Padding(
-                                padding: const EdgeInsets.only(right: 8),
-                                child: Center(
-                                  child: Text(cat.$1,
-                                      style: TextStyle(fontFamily: AppTypography.body, fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.scorifyTextMuted)),
-                                ),
-                              ),
-                            for (final g in gs)
-                              Padding(
-                                padding: const EdgeInsets.only(right: 6),
-                                child: _GroupChip(
-                                  label: groupLabel(g.groupName),
-                                  mine: myUserId != null && g.members.any((m) => m.idUser == myUserId),
-                                  selected: _only == g.idGroup,
-                                  onTap: () => jumpTo(g),
-                                ),
-                              ),
-                            const SizedBox(width: 10),
-                          ],
-                      ],
+            return items.isEmpty
+                ? ListView(children: const [
+                    Padding(
+                      padding: EdgeInsets.only(top: 30),
+                      child: EmptyState(icon: Icons.checklist_rounded, message: "No hay partidos que coincidan con el filtro."),
                     ),
-                  ),
-                ],
-                const SizedBox(height: 12),
-                Expanded(
-                  child: !anyHit
-                      ? ListView(children: [
-                          Padding(
-                            padding: const EdgeInsets.only(top: 30),
-                            child: Center(child: Text("Ningún jugador ni grupo coincide con \"${_q.trim()}\".", style: AppTypography.bodyMuted)),
-                          ),
-                        ])
-                      : ListView.builder(
-                          padding: const EdgeInsets.only(bottom: 24),
-                          itemCount: items.length,
-                          itemBuilder: (_, i) => items[i](),
-                        ),
-                ),
-              ],
-            );
+                  ])
+                : ListView.builder(
+                    padding: const EdgeInsets.only(bottom: 24),
+                    itemCount: items.length,
+                    itemBuilder: (_, i) => items[i](),
+                  );
           },
         );
       },
+    );
+  }
+
+  Widget _filteredCard(BuildContext context, TournamentMatch m) {
+    final done = m.status == "played" || m.status == "walkover";
+    final live = !done && m.setScores.isNotEmpty;
+    final closed = m.setScores.where((x) => (x.$1 >= 11 || x.$2 >= 11) && (x.$1 - x.$2).abs() >= 2).toList();
+    final w1 = closed.where((x) => x.$1 > x.$2).length;
+    final open = m.player1Id.isNotEmpty && m.player2Id.isNotEmpty;
+    return ProMatchCard(
+      p1: ProPlayer(id: m.player1Id, name: m.player1Name, club: m.player1Club),
+      p2: ProPlayer(id: m.player2Id, name: m.player2Name, club: m.player2Club),
+      winnerId: m.winnerId,
+      sets1: live ? w1 : m.setsPlayer1,
+      sets2: live ? closed.length - w1 : m.setsPlayer2,
+      setScores: m.setScores,
+      done: done,
+      live: live,
+      headerLeft: _groupLabel(m.groupName ?? ""),
+      headerRight: m.status == "walkover"
+          ? "W.O."
+          : done
+              ? (m.playedTableNumber != null ? "Mesa ${m.playedTableNumber}" : null)
+              : (m.tableNumber != null ? "En mesa ${m.tableNumber}" : "Por jugar"),
+      follow: !done && open ? (m.matchType, m.idMatch) : null,
+      onTap: open
+          ? () => Navigator.pushNamed(context, AppRoutes.matchDetail, arguments: {"matchType": m.matchType, "matchId": m.idMatch})
+          : null,
+    );
+  }
+}
+
+/// Píldora de filtro o pestaña (como la web).
+class _Pill extends StatelessWidget {
+  final String label;
+  final int? count;
+  final bool selected;
+  final VoidCallback onTap;
+  const _Pill({required this.label, required this.selected, required this.onTap, this.count});
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? AppColors.scorifyOnMint : AppColors.scorifyTextMuted;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(color: selected ? AppColors.scorifyMint : AppColors.scorifySurface2, borderRadius: BorderRadius.circular(99)),
+        child: Text.rich(
+          TextSpan(children: [
+            TextSpan(text: label),
+            if (count != null) TextSpan(text: " ($count)", style: TextStyle(color: fg.withValues(alpha: 0.7))),
+          ]),
+          style: TextStyle(fontFamily: AppTypography.body, fontSize: 12, fontWeight: FontWeight.w600, color: fg),
+        ),
+      ),
     );
   }
 }
@@ -745,56 +788,19 @@ class _HeaderButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        height: 42,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        height: 36,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
-          color: AppColors.scorifySurface3,
+          color: AppColors.scorifySurface2,
           border: Border.all(color: accent ? AppColors.scorifyMint.withValues(alpha: 0.6) : AppColors.scorifyCardBorderStrong),
           borderRadius: BorderRadius.circular(99),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, size: 18, color: accent ? AppColors.scorifyMint : AppColors.scorifyInk),
-          const SizedBox(width: 7),
-          Text(label, style: TextStyle(fontFamily: AppTypography.body, fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.scorifyInk)),
+          if (label.isNotEmpty) const SizedBox(width: 7),
+          if (label.isNotEmpty) Text(label, style: TextStyle(fontFamily: AppTypography.body, fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.scorifyInk)),
         ]),
       );
-}
-
-/// Un grupo en la barra de grupos: toca y salta a él. El tuyo con ★.
-class _GroupChip extends StatelessWidget {
-  final String label;
-  final bool mine;
-  final bool selected;
-  final VoidCallback onTap;
-  const _GroupChip({required this.label, required this.mine, required this.onTap, this.selected = false});
-
-  @override
-  Widget build(BuildContext context) {
-    // Tu grupo SIEMPRE en lima sólido (se ve de lejos); el elegido en celeste.
-    // Si tu grupo además está elegido: lima con anillo blanco.
-    final bg = mine ? AppColors.scorifyButterfly : (selected ? AppColors.scorifyMint : AppColors.scorifyCardFill);
-    final fg = mine ? AppColors.scorifyOnButterfly : (selected ? AppColors.scorifyOnMint : AppColors.scorifyText);
-    return Material(
-      color: bg,
-      shape: StadiumBorder(
-          side: BorderSide(
-              color: mine && selected ? AppColors.scorifyInk : (selected || mine ? bg : AppColors.scorifyHairline),
-              width: mine && selected ? 2 : 1)),
-      child: InkWell(
-        onTap: onTap,
-        customBorder: const StadiumBorder(),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: Center(
-            child: Text(
-              mine ? "★ $label · Tú" : label,
-              style: TextStyle(fontFamily: AppTypography.body, fontSize: 13, fontWeight: FontWeight.w700, color: fg),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// Agrupa los partidos de llave por categoría — la mayoría de los torneos

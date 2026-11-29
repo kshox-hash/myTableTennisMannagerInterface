@@ -109,6 +109,15 @@ class ProfileApi {
     return PublicPlayerProfile.fromJson(decoded["data"] as Map<String, dynamic>);
   }
 
+  /// Jugador por su correo exacto (buscador del menú, como la web).
+  Future<String> lookupByEmail(String email) async {
+    final uri = Uri.parse("$baseUrl${Endpoints.lookupPlayerByEmail}").replace(queryParameters: {"email": email});
+    final res = await apiHttp.get(uri, headers: await _authHeaders());
+    final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode != 200) throw Exception(decoded["message"] ?? "No se pudo buscar el jugador.");
+    return (decoded["data"]["id_user"]).toString();
+  }
+
   /// Elimina la cuenta: el servidor borra los datos personales (nombre,
   /// email, foto, ficha) y deja los resultados de partidos anónimos.
   Future<void> deleteAccount() async {

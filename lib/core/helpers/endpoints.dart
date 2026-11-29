@@ -65,6 +65,7 @@ class Endpoints {
   static const me = "$base/users/me";
   static const myStats = "$base/users/me/stats";
 
+  static const lookupPlayerByEmail = "$base/users/lookup";
   static String userProfile(String userId) => "$base/users/$userId/profile";
 
   // CLUBES — selector al registrarse / desde Perfil, pide unirse con una
@@ -72,6 +73,7 @@ class Endpoints {
   // myttmi-web, ver features/profile/api/clubsApi.ts ahí).
   static const clubs = "$base/clubs";
   static const clubMyRequest = "$base/clubs/me/request";
+  static const clubMyMembership = "$base/clubs/me/membership";
 
   static String clubJoin(String idClub) => "$base/clubs/$idClub/join";
 

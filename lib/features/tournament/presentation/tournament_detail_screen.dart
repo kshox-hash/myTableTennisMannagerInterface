@@ -328,7 +328,12 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
                   style: TextStyle(fontFamily: AppTypography.body, fontSize: 12, color: AppColors.scorifyTextMuted)),
             ]),
           ),
-          Text(chip, style: TextStyle(fontFamily: AppTypography.body, fontSize: 13, fontWeight: FontWeight.w600, color: color)),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(99)),
+            child: Text(chip, style: TextStyle(fontFamily: AppTypography.body, fontSize: 11.5, fontWeight: FontWeight.w700, color: color)),
+          ),
           const SizedBox(width: 6),
           Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.scorifyTextMuted),
         ]),
@@ -434,7 +439,7 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
               width: 46,
               height: 46,
               decoration: BoxDecoration(
-                color: enrolled ? AppColors.scorifyButterfly : AppColors.scorifySurface3,
+                color: enrolled ? AppColors.scorifyMatchFill : AppColors.scorifySurface3,
                 borderRadius: BorderRadius.circular(Panel.buttonRadius),
               ),
               child: Icon(genderIcon, size: 26, color: enrolled ? AppColors.scorifyOnButterfly : AppColors.scorifyMint),

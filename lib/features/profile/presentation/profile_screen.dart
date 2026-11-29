@@ -39,6 +39,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _playerApi = PlayerApi();
   late Future<UserProfile> future;
   Future<List<PlayerAchievement>>? achievementsFuture;
+  Future<int>? tournamentsFuture;
+  /// Victorias reales (las mismas de Mi juego).
+  int? _wins;
   late Future<PlayerStats> statsFuture = api.getStats();
   bool _editing = false;
   bool _saving = false;
@@ -57,6 +60,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.initState();
     future = api.getMe();
     _loadAchievements();
+    _playerApi.getPerformance().then((p) {
+      if (mounted) setState(() => _wins = p.matches.won);
+    }).catchError((_) {});
   }
 
   Future<void> _loadAchievements() async {
@@ -66,6 +72,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     // como error ("setState() callback argument returned a Future").
     setState(() {
       achievementsFuture = _playerApi.getPlayerAchievements(userId);
+      tournamentsFuture = api.getPublicProfile(userId).then((x) => x.tournamentsCount);
     });
   }
 
@@ -360,7 +367,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           children: [
                             FutureBuilder<PlayerStats>(
                               future: statsFuture,
-                              builder: (context, st) => _ProfileHero(profile: p, stats: st.data, onEdit: () => _startEditing(p)),
+                              builder: (context, st) => FutureBuilder<int>(
+                                future: tournamentsFuture,
+                                builder: (context, tc) => FutureBuilder<List<PlayerAchievement>>(
+                                  future: achievementsFuture,
+                                  builder: (context, a) => _ProfileHero(
+                                    profile: p,
+                                    stats: st.data,
+                                    tournaments: tc.data,
+                                    wins: _wins,
+                                    titles: a.data?.where((x) => x.position == 1).length,
+                                    onEdit: () => _startEditing(p),
+                                  ),
+                                ),
+                              ),
                             ),
                             const SizedBox(height: 14),
                             // Datos en un solo panel negro con filete (como el
@@ -386,7 +406,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ),
                             ],
                             const SizedBox(height: 14),
-                            _ClubSection(currentClub: p.club, verified: p.clubVerified),
+                            _ClubSection(currentClub: p.club, verified: p.clubVerified, onChanged: _refresh),
                             if (kClubDuesEnabled && p.club != null) ...[
                               const SizedBox(height: 12),
                               const _DuesCard(),
@@ -415,7 +435,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 class _ClubSection extends StatefulWidget {
   final String? currentClub;
   final bool verified;
-  const _ClubSection({required this.currentClub, this.verified = false});
+  final VoidCallback onChanged;
+  const _ClubSection({required this.currentClub, required this.onChanged, this.verified = false});
 
   @override
   State<_ClubSection> createState() => _ClubSectionState();
@@ -429,6 +450,10 @@ class _ClubSectionState extends State<_ClubSection> {
   bool _loading = true;
   bool _busy = false;
   String? _error;
+  // Ya es socio y quiere pedir otro club (al aprobarse se cambia).
+  bool _changing = false;
+
+  PublicClub? get _selected => _clubs.where((c) => c.idClub == _selectedClubId).firstOrNull;
 
   @override
   void initState() {
@@ -437,10 +462,6 @@ class _ClubSectionState extends State<_ClubSection> {
   }
 
   Future<void> _load() async {
-    if (widget.currentClub != null) {
-      if (mounted) setState(() => _loading = false);
-      return;
-    }
     setState(() => _loading = true);
     try {
       final results = await Future.wait([_api.list(), _api.getMyRequest()]);
@@ -448,7 +469,7 @@ class _ClubSectionState extends State<_ClubSection> {
       final req = results[1] as MyClubRequest?;
       if (!mounted) return;
       setState(() {
-        _clubs = clubs;
+        _clubs = clubs.where((c) => c.name != widget.currentClub).toList();
         _myRequest = (req != null && req.status == "pending") ? req : null;
       });
     } catch (_) {
@@ -464,8 +485,8 @@ class _ClubSectionState extends State<_ClubSection> {
     final ok = await confirmAction(
       context,
       title: "Unirte al club",
-      message: "¿Enviar la solicitud para unirte a este club? El club debe aceptarte.",
-      confirmLabel: "Enviar solicitud",
+      message: _selected?.verified == false ? "¿Unirte a ${_selected!.name}?" : "¿Enviar la solicitud para unirte a este club? El club debe aceptarte.",
+      confirmLabel: _selected?.verified == false ? "Unirme" : "Enviar solicitud",
     );
     if (!ok || !mounted) return;
     setState(() {
@@ -473,7 +494,40 @@ class _ClubSectionState extends State<_ClubSection> {
       _error = null;
     });
     try {
-      await _api.requestJoin(idClub);
+      final joined = await _api.requestJoin(idClub);
+      if (mounted) {
+        showToast(context, joined ? "Te uniste al club" : "Solicitud enviada");
+        setState(() {
+          _changing = false;
+          _selectedClubId = null;
+        });
+      }
+      if (joined) widget.onChanged();
+      await _load();
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _leave() async {
+    final ok = await confirmAction(
+      context,
+      title: "Salir del club",
+      message: "¿Salir de ${widget.currentClub}? Puedes volver a pedir unirte cuando quieras.",
+      confirmLabel: "Salir",
+      danger: true,
+    );
+    if (!ok || !mounted) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await _api.leaveMyClub();
+      if (mounted) showToast(context, "Saliste del club");
+      widget.onChanged();
       await _load();
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
@@ -513,7 +567,7 @@ class _ClubSectionState extends State<_ClubSection> {
                 child: CircularProgressIndicator(strokeWidth: 2.2, color: AppColors.scorifyMint),
               ),
             )
-          else if (widget.currentClub != null)
+          else if (widget.currentClub != null) ...[
             Row(
               children: [
                 Icon(Icons.groups_2_rounded, color: AppColors.scorifyMint, size: 18),
@@ -540,7 +594,16 @@ class _ClubSectionState extends State<_ClubSection> {
                   ),
                 ),
               ],
-            )
+            ),
+            const SizedBox(height: 12),
+            if (_myRequest == null && !_changing)
+              Wrap(spacing: 8, children: [
+                if (_clubs.isNotEmpty) OutlinePillButton(label: "Cambiar de club", onTap: _busy ? () {} : () => setState(() => _changing = true)),
+                OutlinePillButton(label: "Salir", onTap: _busy ? () {} : _leave),
+              ]),
+          ],
+          if (_loading || (widget.currentClub != null && _myRequest == null && !_changing))
+            const SizedBox.shrink()
           else if (_myRequest != null)
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -567,7 +630,9 @@ class _ClubSectionState extends State<_ClubSection> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text("Todavía no perteneces a un club. Elige uno y envía tu solicitud; el club debe aceptarte.",
+                Text(widget.currentClub != null
+                        ? "Elige tu nuevo club. Sigues en el actual hasta que el nuevo te acepte."
+                        : "Todavía no perteneces a un club. Elige uno para unirte.",
                     style: AppTypography.bodyMuted.copyWith(height: 1.4)),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
@@ -603,9 +668,13 @@ class _ClubSectionState extends State<_ClubSection> {
                         ),
                       )
                     : SolidPillButton(
-                        label: "Solicitar unirme",
+                        label: _selected?.verified == false ? "Unirme" : "Enviar solicitud",
                         onTap: _selectedClubId == null ? () {} : _requestJoin,
                       ),
+                if (_changing && !_busy) ...[
+                  const SizedBox(height: 8),
+                  OutlinePillButton(label: "Cancelar", onTap: () => setState(() => _changing = false)),
+                ],
               ],
             ),
           if (_error != null) ...[
@@ -798,19 +867,20 @@ class _DuesCardState extends State<_DuesCard> {
 /// Cabecera del perfil: avatar grande, nombre, correo y chips, con el botón
 /// "Editar perfil" a mano (antes estaba al final de la pantalla).
 /// Carta de jugador: franja de color arriba, tu foto montada sobre ella,
-/// nombre, club y país, y tus números (partidos, victorias, efectividad).
+/// nombre, club y país, y tus números (torneos, victorias, títulos).
 class _ProfileHero extends StatelessWidget {
   final UserProfile profile;
   final PlayerStats? stats;
   final VoidCallback onEdit;
-  const _ProfileHero({required this.profile, required this.onEdit, this.stats});
+  final int? tournaments;
+  final int? titles;
+  final int? wins;
+  const _ProfileHero({required this.profile, required this.onEdit, this.stats, this.tournaments, this.titles, this.wins});
 
   @override
   Widget build(BuildContext context) {
     final p = profile;
-    final played = stats?.matchesPlayed ?? 0;
-    final won = stats?.matchesWon ?? 0;
-    final rate = played == 0 ? null : (won * 100 / played).round();
+    final won = wins ?? stats?.matchesWon ?? 0;
     Widget stat(String value, String label) => Expanded(
           child: Column(children: [
             Text(value, style: TextStyle(fontFamily: AppTypography.display, fontSize: 26, height: 1, fontWeight: FontWeight.w800, color: AppColors.scorifyText)),
@@ -854,11 +924,11 @@ class _ProfileHero extends StatelessWidget {
         Divider(height: 1, thickness: 1, color: AppColors.scorifyHairline),
         const SizedBox(height: 16),
         Row(children: [
-          stat(stats == null ? "—" : "$played", "Partidos"),
+          stat(tournaments == null ? "—" : "$tournaments", "Torneos"),
           divider(),
           stat(stats == null ? "—" : "$won", "Victorias"),
           divider(),
-          stat(rate == null ? "—" : "$rate%", "Efectividad"),
+          stat(titles == null ? "—" : "$titles", "Títulos"),
         ]),
         const SizedBox(height: 18),
         AppButton(label: "Editar perfil", icon: Icons.edit_outlined, onPressed: onEdit, height: 44),

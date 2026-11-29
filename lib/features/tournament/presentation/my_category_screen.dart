@@ -19,6 +19,7 @@ import "package:myttmi/features/player/api/player_api.dart";
 import "package:myttmi/features/player/models/bracket_view_model.dart";
 import "package:myttmi/features/player/models/player_category_view_model.dart";
 import "package:myttmi/features/tournament/widget/group_card.dart";
+import "package:myttmi/features/tournament/widget/pro_match_card.dart";
 import "package:myttmi/routes/app_routes.dart";
 import "package:myttmi/core/ui/sets_pill.dart";
 
@@ -32,6 +33,7 @@ class _CategoryData {
   /// Fase de grupos para quien no juega esta categoría: todos los grupos
   /// (sin esto, la pantalla decía que todavía no había grupos).
   final List<GroupFullView> allGroups;
+  final GroupFullView? myGroup;
   final int? qualifiersPerGroup;
   final bool hasSilver;
   _CategoryData({
@@ -39,6 +41,7 @@ class _CategoryData {
     required this.generalStandings,
     this.myUserId,
     this.allGroups = const [],
+    this.myGroup,
     this.qualifiersPerGroup,
     this.hasSilver = false,
   });
@@ -102,14 +105,16 @@ class _MyCategoryScreenState extends State<MyCategoryScreen> {
     ]);
     final view = results[0] as PlayerCategoryView;
     final showAllGroups = view.phase == "groups" && view.standings.isEmpty;
-    final all = showAllGroups ? await _api.getAllGroups(widget.tournamentId, widget.categoryId) : null;
+    // Mi grupo se ve igual que en la web: tabla y partidos de todos.
+    final all = showAllGroups || view.myGroupId != null ? await _api.getAllGroups(widget.tournamentId, widget.categoryId) : null;
     return _CategoryData(
       view: view,
       generalStandings: results[1] as CategoryStandings,
       myUserId: results[2] as String?,
-      allGroups: all?.groups ?? const [],
+      allGroups: showAllGroups ? all?.groups ?? const [] : const [],
+      myGroup: all?.groups.where((g) => g.idGroup == view.myGroupId).firstOrNull,
       qualifiersPerGroup: all?.qualifiersPerGroup ?? view.qualifiersPerGroup,
-      hasSilver: all?.hasSilver ?? false,
+      hasSilver: all?.hasSilver ?? view.hasSilver,
     );
   }
 
@@ -118,6 +123,43 @@ class _MyCategoryScreenState extends State<MyCategoryScreen> {
       context,
       AppRoutes.matchDetail,
       arguments: {"matchType": type, "matchId": m.idMatch},
+    );
+  }
+
+  /// Tarjeta de uno de mis partidos (MatchCard de MyCategoryPage.tsx).
+  Widget _proCard(PlayerMatch m, String type, String? myId, int? totalRounds) {
+    final p1 = m.mySlot == "player1";
+    final done = m.status == "played" || m.status == "walkover";
+    final bye = m.status == "bye";
+    final sets = [for (final x in m.setScores ?? const <SetScore>[]) p1 ? (x.p1, x.p2) : (x.p2, x.p1)];
+    final live = !done && sets.isNotEmpty;
+    final closed = [for (final x in sets) if ((x.$1 >= 11 || x.$2 >= 11) && (x.$1 - x.$2).abs() >= 2) x];
+    final w = closed.where((x) => x.$1 > x.$2).length;
+    final opp = p1 ? m.player2Id : m.player1Id;
+    final status = bye
+        ? "Pase directo"
+        : m.status == "walkover"
+            ? "W.O."
+            : done
+                ? (m.playedTableNumber != null ? "Mesa ${m.playedTableNumber}" : null)
+                : (m.tableNumber != null ? "En mesa ${m.tableNumber}" : "Por jugar");
+    final ref = (m.refereeName ?? "").trim().isEmpty || m.refereeName!.contains("sin nombre") ? null : "Árbitro: ${m.refereeName}";
+    final right = [?status, ?ref].join(" · ");
+    final open = !bye && opp != null;
+    return ProMatchCard(
+      p1: ProPlayer(id: myId, name: "Tú", club: myId == null ? null : ClubCrests.clubOf(myId)),
+      p2: bye ? const ProPlayer(id: null, name: "Pasa directo") : ProPlayer(id: opp, name: m.opponentName ?? "Por definir", club: m.opponentClub),
+      winnerId: m.winnerId,
+      sets1: live ? w : (p1 ? m.setsPlayer1 : m.setsPlayer2),
+      sets2: live ? closed.length - w : (p1 ? m.setsPlayer2 : m.setsPlayer1),
+      setScores: done || live ? sets : const [],
+      done: done,
+      live: live,
+      isFinal: type == "bracket" && totalRounds != null && m.round == totalRounds,
+      headerLeft: "${type == "bracket" && m.round != null ? matchRoundLabel(m.round!, totalRounds) : "Partido ${m.matchNumber}"} · Mejor de ${m.bestOfSets}",
+      headerRight: right.isEmpty ? null : right,
+      onTap: open ? () => _goMatchTyped(m, type) : null,
+      follow: !done && open ? (type, m.idMatch) : null,
     );
   }
 
@@ -179,7 +221,7 @@ class _MyCategoryScreenState extends State<MyCategoryScreen> {
                       if (label != null)
                         PanelChip(
                           label: label,
-                          color: phase == "finished" ? AppColors.scorifyMint : phase == "enrollment" ? AppColors.scorifyAccent : AppColors.scorifyButterfly,
+                          color: phase == "finished" ? AppColors.scorifyMint : phase == "enrollment" ? AppColors.scorifyAccent : AppColors.scorifyMatchFill,
                         ),
                     ]);
                   },
@@ -212,10 +254,6 @@ class _MyCategoryScreenState extends State<MyCategoryScreen> {
 
                         final data = snap.data!;
                         final view = data.view;
-                        final isEnrolled =
-                            view.myGroupName != null ||
-                            view.myGroupMatches.isNotEmpty ||
-                            view.myBracketMatches.isNotEmpty;
                         final generalStandings =
                             data.generalStandings.standings;
 
@@ -228,17 +266,6 @@ class _MyCategoryScreenState extends State<MyCategoryScreen> {
                           for (final m in view.myBracketMatches)
                             (match: m, type: "bracket"),
                         ];
-                        final results = allMatches
-                            .where(
-                              (t) => _playedStatuses.contains(t.match.status),
-                            )
-                            .toList();
-                        final upcoming = allMatches
-                            .where(
-                              (t) => !_playedStatuses.contains(t.match.status),
-                            )
-                            .toList();
-
                         // En llave o terminada siempre hay algo que ver ("Ver
                         // llave completa"): sin esto, a un espectador (sin
                         // partidos propios) le decía "Todavía no hay grupos ni
@@ -248,10 +275,6 @@ class _MyCategoryScreenState extends State<MyCategoryScreen> {
                             generalStandings.isEmpty &&
                             allMatches.isEmpty &&
                             data.allGroups.isEmpty;
-
-                        final me = view.standings
-                            .where((x) => x.idUser == data.myUserId)
-                            .firstOrNull;
 
                         return ListView(
                           padding: const EdgeInsets.only(bottom: 24),
@@ -266,51 +289,26 @@ class _MyCategoryScreenState extends State<MyCategoryScreen> {
                               onBracket: () => _goViewMore("bracket"),
                             ),
 
-                            if (view.phase == "groups" &&
-                                view.standings.isNotEmpty) ...[
-                              _Section(
-                                view.myGroupName != null
-                                    ? "Tu ${_groupLabel(view.myGroupName!).toLowerCase()}"
-                                    : "Tu grupo",
-                                trailing: TextButton(
-                                  onPressed: () => _goViewMore(view.phase),
-                                  child: Text(
-                                    "Ver todos los grupos",
-                                    style: TextStyle(
-                                      fontFamily: AppTypography.body,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.scorifyMint,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              _GroupTable(
-                                standings: view.standings,
+                            // Mi grupo y mis partidos, calcados de la web.
+                            if (data.myGroup != null)
+                              GroupCard(
+                                group: data.myGroup!,
                                 myUserId: data.myUserId,
+                                highlightMe: true,
+                                qualifiers: data.qualifiersPerGroup,
+                                hasSilver: data.hasSilver,
                               ),
-                              // Qué necesito: cuántos clasifican y cuántos partidos me quedan.
-                              Builder(builder: (context) {
-                                final left = view.myGroupMatches.where((m) => m.winnerId == null).length;
-                                final q = view.qualifiersPerGroup;
-                                final parts = [
-                                  if (!view.isRoundRobin && q != null) "Clasifican ${q == 1 ? "el 1.º" : "los $q primeros"} a la llave",
-                                  if (isEnrolled) left == 0 ? "Ya jugaste todos tus partidos" : "Te ${left == 1 ? "queda 1 partido" : "quedan $left partidos"}",
-                                ];
-                                if (parts.isEmpty) return const SizedBox.shrink();
-                                // Dentro de una franja con fondo de tarjeta (no suelto en el aire).
-                                return Container(
-                                  margin: const EdgeInsets.only(top: 8),
-                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                                  color: AppColors.scorifyCardFill,
-                                  child: Row(
-                                    children: [
-                                      Icon(Icons.info_outline_rounded, size: 16, color: AppColors.scorifyMint),
-                                      const SizedBox(width: 10),
-                                      Expanded(child: Text(parts.join(" · "), style: AppTypography.bodyMuted.copyWith(color: AppColors.scorifyText))),
-                                    ],
-                                  ),
-                                );
-                              }),
+                            if (view.myGroupMatches.isNotEmpty) ...[
+                              Padding(
+                                padding: const EdgeInsets.only(top: 16, bottom: 12),
+                                child: Text("Mis partidos",
+                                    style: TextStyle(fontFamily: AppTypography.display, fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.scorifyText)),
+                              ),
+                              for (final m in view.myGroupMatches)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 16),
+                                  child: _proCard(m, "group", data.myUserId, view.bracketTotalRounds),
+                                ),
                             ],
 
                             // Mi recorrido: ronda a ronda por la llave, con el
@@ -329,22 +327,14 @@ class _MyCategoryScreenState extends State<MyCategoryScreen> {
                               ),
                             ],
 
-                            if (results.isNotEmpty || upcoming.isNotEmpty) ...[
-                              const _Section("Mis partidos"),
-                              ...[...upcoming, ...results].map(
-                                (t) => Padding(
-                                  padding: const EdgeInsets.only(bottom: 10),
-                                  child: _MatchCard(
-                                    match: t.match,
-                                    type: t.type,
-                                    myUserId: data.myUserId,
-                                    totalRounds: view.bracketTotalRounds,
-                                    onTap: () => _goMatchTyped(t.match, t.type),
-                                  ),
+                            if (view.myBracketMatches.isNotEmpty) ...[
+                              const SizedBox(height: 16),
+                              for (final m in view.myBracketMatches)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 16),
+                                  child: _proCard(m, "bracket", data.myUserId, view.bracketTotalRounds),
                                 ),
-                              ),
                             ],
-
 
                             if (generalStandings.isNotEmpty) ...[
                               const SizedBox(height: 20),

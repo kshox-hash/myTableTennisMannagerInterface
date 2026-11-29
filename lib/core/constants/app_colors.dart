@@ -56,6 +56,8 @@ class AppColors {
   static Color get scorifyOnLive => _p(0xFF2A0E04, 0xFFFFFFFF);
 
   static Color get scorifyButterfly => _p(0xFFA6D32D, 0xFF4C8100);
+  /// Rellenos de "partido" de la web: lima en oscuro, celeste en claro.
+  static Color get scorifyMatchFill => _p(0xFFA6D32D, 0xFF0B8FD0);
   static Color get scorifyOnButterfly => _p(0xFF16210A, 0xFFFFFFFF);
 
   static Color get scorifyText => _p(0xFFEEF4F7, 0xFF18181B);
