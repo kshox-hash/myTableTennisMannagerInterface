@@ -78,7 +78,7 @@ class _HomeScreenState extends State<HomeScreen>
   // partido de grupo) y cuántos son en el grupo.
   // Mi fila en la tabla de CADA categoría donde estoy jugando grupos (antes
   // solo la del próximo partido destacado: con 3 categorías se veía una).
-  List<({PlayerNextMatch match, PlayerStanding standing, int size, List<PlayerStanding> all, bool silver, int qualifiers})> _myGroups = const [];
+  List<({PlayerNextMatch match, PlayerStanding standing, int size, List<PlayerStanding> all, String? group, bool silver, int qualifiers})> _myGroups = const [];
   /// Cuál de mis grupos se ve en "Mis grupos" (con varias categorías hay chips).
   int _groupIdx = 0;
   // Partidos que me toca arbitrar (asignados por el organizador o por QR).
@@ -268,7 +268,9 @@ class _HomeScreenState extends State<HomeScreen>
       if (_firstLoad) ShellPreload.report(0.6);
       // El grupo necesita el dashboard; el resto ya venía corriendo. Se
       // espera todo para que el Inicio se muestre completo de una vez.
-      await Future.wait([_loadGroups(), side]);
+      // Después de "side": necesita mis categorías en juego.
+      await side;
+      await _loadGroups();
       // Al refrescar el Inicio (volver a la pestaña o deslizar): si terminó
       // un campeonato, su celebración aparece sin reiniciar la app. La
       // primera carga la revisa el shell.
@@ -587,16 +589,29 @@ class _HomeScreenState extends State<HomeScreen>
     final groupMatches = [if (d.nextMatch != null) d.nextMatch!, ...d.otherNextMatches]
         .where((m) => m.matchType == "group" && seen.add(m.idCategory))
         .toList();
+    // También sin partidos pendientes: mientras la categoría siga en grupos se
+    // ve la tabla (antes "Mi grupo" desaparecía al jugar el último partido).
+    for (final e in _mine.where((e) => e.phase == "groups" && seen.add(e.categoryId))) {
+      groupMatches.add(PlayerNextMatch(
+        idMatch: "",
+        matchType: "group",
+        idCategory: e.categoryId,
+        idTournament: e.tournamentId,
+        tournamentName: e.tournamentName,
+        categoryDisplay: e.categoryName,
+        status: "",
+      ));
+    }
     // Escudos de los clubes de esas categorías (para la tabla "Mi grupo").
     for (final m in groupMatches) {
       ClubCrests.load(m.idTournament, m.idCategory);
     }
     try {
       final views = await Future.wait(groupMatches.map((m) => _playerApi.getCategoryView(m.idTournament, m.idCategory)));
-      final out = <({PlayerNextMatch match, PlayerStanding standing, int size, List<PlayerStanding> all, bool silver, int qualifiers})>[];
+      final out = <({PlayerNextMatch match, PlayerStanding standing, int size, List<PlayerStanding> all, String? group, bool silver, int qualifiers})>[];
       for (var i = 0; i < groupMatches.length; i++) {
         final mine = views[i].standings.where((r) => r.idUser == me);
-        if (mine.isNotEmpty) out.add((match: groupMatches[i], standing: mine.first, size: views[i].standings.length, all: views[i].standings, silver: views[i].hasSilver, qualifiers: views[i].qualifiersPerGroup ?? 2));
+        if (mine.isNotEmpty) out.add((match: groupMatches[i], standing: mine.first, size: views[i].standings.length, all: views[i].standings, group: views[i].myGroupName, silver: views[i].hasSilver, qualifiers: views[i].qualifiersPerGroup ?? 2));
       }
       if (mounted) setState(() => _myGroups = out);
     } catch (_) {}
@@ -763,124 +778,24 @@ class _HomeScreenState extends State<HomeScreen>
                           message: "No pudimos cargar tu Inicio.\nRevisa tu conexión e inténtalo de nuevo.",
                           onRetry: () => _load(),
                         ),
-                      ] else if (nm == null && _live == null && _challenge != null) ...[
-                        HomeChallengeCard(
-                          name: _challenge!.tournamentName,
-                          date: _dateLong(_challenge!.eventDate),
-                          place: _challenge!.address ?? _challenge!.region,
-                          players: _challenge!.categories.fold<int>(0, (n, c) => n + c.enrolledCount),
-                          chip: "Inscrito",
-                          onTap: () async {
-                            await Navigator.pushNamed(context, AppRoutes.tournamentDetail, arguments: _challenge);
-                            if (mounted) _load(silent: true);
-                          },
-                        ),
-                      ] else if (nm == null && _live == null && _liveFollow != null) ...[
-                        // Sigo (de visita) un campeonato que se juega hoy: es
-                        // lo más relevante del Inicio, no "Bienvenido".
-                        _FollowLiveHero(
-                          item: _liveFollow!,
-                          onOpen: () => _openTournament(_liveFollow!.idTournament),
-                        ),
-                      ] else if (nm == null) ...[
-                        if (!heroHome) HomeEmptyCard(
-                          title: _live != null ? "Próximo partido" : "Bienvenido a MyTTM",
-                          icon: _live != null ? Icons.calendar_month_rounded : Icons.emoji_events_rounded,
-                          message: _live != null ? "Todavía no tienes partido programado" : "No estás inscrito en ningún campeonato",
-                          hint: _live != null
-                              ? "Tu campeonato está en curso: tu próximo partido aparecerá apenas lo programen."
-                              : "Inscríbete en uno y aquí verás tu próximo partido, la mesa, tu rival y tu grupo.",
-                          action: _live == null ? "Buscar campeonatos" : null,
-                          detail: _openCount == 0
-                              ? "Pronto se abren nuevos torneos"
-                              : "$_openCount ${_openCount == 1 ? "torneo abierto" : "torneos abiertos"}${_nextOpen != null ? " · el próximo el ${_whenShort(_nextOpen!)}" : ""}",
-                          onAction: () => AppShellScope.of(context)?.switchTab(3, link: true),
-                          header: null,
-                        ),
-                        // Sin campeonatos en juego: tus partidos programados, tus
-                        // inscripciones, lo que sigues y, al final, buscar campeonatos.
-                        if (heroHome) ...[
+                      ] else if (nm == null)
                           HomeOpenRows(
                             title: "Próximos partidos",
                             emptyIcon: Icons.sports_tennis_rounded,
                             emptyText: "Cuando te programen un partido, aparecerá aquí con su mesa y tu rival.",
                             actionLabel: "Mis partidos",
-                            items: [
-                              for (final m in [?_dashboard?.nextMatch, ...?_dashboard?.otherNextMatches].take(3))
-                                HomeOpenItem(
-                                  name: "vs ${m.opponentName ?? "Por definir"}",
-                                  when: m.tableNumber != null
-                                      ? "Mesa ${m.tableNumber}"
-                                      : (m.queuePosition != null ? "Turno ${m.queuePosition}" : "Por programar"),
-                                  place: "${m.tournamentName} · ${m.categoryDisplay}",
-                                  icon: Icons.sports_tennis_rounded,
-                                  onTap: () => Navigator.pushNamed(context, AppRoutes.matchDetail,
-                                      arguments: {"matchType": m.matchType, "matchId": m.idMatch}),
-                                ),
-                            ],
+                            items: const [],
                             onAll: () {
                               MyGameHub.segment.value = 1;
                               AppShellScope.of(context)?.switchTab(2, link: true);
                             },
-                          ),
-                          const SizedBox(height: 16),
-                          HomeOpenRows(
-                            title: "Mis inscripciones",
-                            emptyIcon: Icons.emoji_events_outlined,
-                            total: _myTournamentCount,
-                            emptyText: "No tienes inscripciones activas.",
-                            actionLabel: "Ver todas",
-                            items: _myRows(),
-                            onAll: () => AppShellScope.of(context)?.switchTab(1, link: true),
-                          ),
-                          const SizedBox(height: 16),
-                          ValueListenableBuilder<List<FavoriteMatch>>(
-                            valueListenable: FavoriteMatches.items,
-                            builder: (context, favs, _) => Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                            // Partidos guardados en vivo, con su propio título (antes salían
-                            // pegados a "Mis inscripciones" sin decir qué eran).
-                            if (favs.isNotEmpty) ...[
-                              WebSectionLabel(
-                                "Partidos guardados",
-                                icon: Icons.favorite_rounded,
-                                count: favs.length,
-                                action: "Ver todos",
-                                onAction: () => Navigator.push(context, CyberPageRoute(builder: (_) => const FavoritesScreen())),
-                              ),
-                              const SizedBox(height: 10),
-                              SavedMatchesLive(favs: favs),
-                              const SizedBox(height: 6),
-                            ],
-                            HomeOpenRows(
-                              title: "Siguiendo",
-                              emptyIcon: Icons.visibility_outlined,
-                              total: _following.length,
-                              emptyText: "Todavía no sigues campeonatos ni partidos.",
-                              items: [
-                                for (final f in _following.take(3))
-                                  HomeOpenItem(
-                                    name: f.name,
-                                    when: f.eventDate != null ? _whenShort(f.eventDate!) : "Fecha por definir",
-                                    place: f.address,
-                                    icon: Icons.notifications_active_rounded,
-                                    tags: [
-                                      if (f.idTournament == _liveFollow?.idTournament) ("EN JUEGO", AppColors.scorifyLive),
-                                    ],
-                                    onTap: () => _openTournament(f.idTournament),
-                                  ),
-                              ],
-                              onAll: () {
-                                CompetitionsHub.segment.value = 2;
-                                AppShellScope.of(context)?.switchTab(3, link: true);
-                              },
-                            ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ] else ...[
+                          )
+                      else ...[
+                        WebSectionLabel("Próximos partidos", icon: Icons.sports_tennis_rounded, action: "Mis partidos", onAction: () {
+                          MyGameHub.segment.value = 1;
+                          AppShellScope.of(context)?.switchTab(2, link: true);
+                        }),
+                        const SizedBox(height: 10),
                         matches,
                         // Más de un partido por jugar: acceso a la lista completa.
                         if ((_dashboard?.otherNextMatches.length ?? 0) > 0) ...[
@@ -948,7 +863,7 @@ class _HomeScreenState extends State<HomeScreen>
                               duration: const Duration(milliseconds: 220),
                               child: HomeGroupTable(
                                 key: ValueKey(g.match.idCategory),
-                                groupName: g.match.groupName ?? "",
+                                groupName: g.match.groupName ?? g.group ?? "",
                                 category: g.match.categoryDisplay,
                                 standings: g.all,
                                 myId: _profile?.idUser ?? "",
@@ -959,10 +874,77 @@ class _HomeScreenState extends State<HomeScreen>
                             ),
                           ]);
                         }),
-                      // Últimos resultados (3).
-                      if (_history.isNotEmpty) ...[
-                        HomeSectionTitle("Últimos resultados", icon: Icons.show_chart_rounded,
-                            action: "Historial", onAction: () => Navigator.pushNamed(context, AppRoutes.history)),
+                      // Estos bloques van SIEMPRE (igual que la web): sin datos queda su
+                      // recuadro vacío.
+                      const SizedBox(height: 16),
+                          HomeOpenRows(
+                            title: "Mis inscripciones",
+                            emptyIcon: Icons.emoji_events_outlined,
+                            total: _myTournamentCount,
+                            emptyText: "No tienes inscripciones activas.",
+                            actionLabel: "Ver todas",
+                            items: _myRows(),
+                            onAll: () => AppShellScope.of(context)?.switchTab(1, link: true),
+                          ),
+                      const SizedBox(height: 16),
+                          ValueListenableBuilder<List<FavoriteMatch>>(
+                            valueListenable: FavoriteMatches.items,
+                            builder: (context, favs, _) => Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                            // Partidos guardados en vivo, con su propio título (antes salían
+                            // pegados a "Mis inscripciones" sin decir qué eran).
+                            if (favs.isNotEmpty) ...[
+                              WebSectionLabel(
+                                "Partidos guardados",
+                                icon: Icons.favorite_rounded,
+                                count: favs.length,
+                                action: "Ver todos",
+                                onAction: () => Navigator.push(context, CyberPageRoute(builder: (_) => const FavoritesScreen())),
+                              ),
+                              const SizedBox(height: 10),
+                              SavedMatchesLive(favs: favs),
+                              const SizedBox(height: 6),
+                            ],
+                            HomeOpenRows(
+                              title: "Siguiendo",
+                              emptyIcon: Icons.visibility_outlined,
+                              total: _following.length,
+                              emptyText: "Todavía no sigues campeonatos ni partidos.",
+                              items: [
+                                for (final f in _following.take(3))
+                                  HomeOpenItem(
+                                    name: f.name,
+                                    when: f.eventDate != null ? _whenShort(f.eventDate!) : "Fecha por definir",
+                                    place: f.address,
+                                    icon: Icons.notifications_active_rounded,
+                                    tags: [
+                                      if (f.idTournament == _liveFollow?.idTournament) ("EN JUEGO", AppColors.scorifyLive),
+                                    ],
+                                    onTap: () => _openTournament(f.idTournament),
+                                  ),
+                              ],
+                              onAll: () {
+                                CompetitionsHub.segment.value = 2;
+                                AppShellScope.of(context)?.switchTab(3, link: true);
+                              },
+                            ),
+                              ],
+                            ),
+                          ),
+                      const SizedBox(height: 16),
+                      if (_history.isEmpty)
+                        HomeOpenRows(
+                          title: "Últimos resultados",
+                          emptyIcon: Icons.show_chart_rounded,
+                          emptyText: "Aún no tienes partidos jugados.",
+                          actionLabel: "Historial",
+                          items: const [],
+                          onAll: () => Navigator.pushNamed(context, AppRoutes.history),
+                        )
+                      else ...[
+                        WebSectionLabel("Últimos resultados", icon: Icons.show_chart_rounded, action: "Historial", onAction: () => Navigator.pushNamed(context, AppRoutes.history)),
+                        const SizedBox(height: 10),
                         HomeRecentResults(
                           items: _history.take(3).toList(),
                           myId: _profile?.idUser ?? "",
@@ -979,29 +961,7 @@ class _HomeScreenState extends State<HomeScreen>
                         HomeLiveCard(summaries: _liveSummaries),
                         const SizedBox(height: 12),
                       ],
-                      // Campeonatos que sigo como visita (sin jugar).
-                      if (!heroHome && _followingRest.isNotEmpty) ...[
-                        _FollowingCard(
-                          items: _followingRest,
-                          onOpen: (f) => _openTournament(f.idTournament),
-                          onSeeAll: _openFollowing,
-                        ),
-                        const SizedBox(height: 12),
-                      ],
                     ]),
-                    // Mis campeonatos: lista compacta (fecha, nombre, categoría, en curso).
-                    if (!heroHome && _mine.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      HomeOpenRows(
-                        title: "Mis inscripciones",
-                            emptyIcon: Icons.emoji_events_outlined,
-                        total: _myTournamentCount,
-                        emptyText: "No tienes inscripciones activas.",
-                        actionLabel: "Ver todas",
-                        items: _myRows(),
-                        onAll: () => AppShellScope.of(context)?.switchTab(1, link: true),
-                      ),
-                    ],
                     if (homeEmpty) Spacer(key: _gapBottom) else SizedBox(key: _gapBottom, height: 0),
                     // Relleno medido en _recenter: deja el bloque centrado en la
                     // pantalla, con el hexágono del fondo.
@@ -1121,7 +1081,7 @@ class _MatchesCarouselState extends State<_MatchesCarousel> {
 /// "Tus grupos": una fila por categoría en la que juego grupos — grupo,
 /// posición y partidos ganados/perdidos. Tocando la fila se abre esa categoría.
 class _MyGroupsCard extends StatelessWidget {
-  final List<({PlayerNextMatch match, PlayerStanding standing, int size, List<PlayerStanding> all, bool silver, int qualifiers})> groups;
+  final List<({PlayerNextMatch match, PlayerStanding standing, int size, List<PlayerStanding> all, String? group, bool silver, int qualifiers})> groups;
   final ValueChanged<PlayerNextMatch> onOpen;
   const _MyGroupsCard({required this.groups, required this.onOpen});
 

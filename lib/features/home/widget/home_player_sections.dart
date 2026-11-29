@@ -219,7 +219,7 @@ class HomeRecentResults extends StatelessWidget {
               width: 26,
               height: 26,
               alignment: Alignment.center,
-              color: (won ? _win : _loss).withValues(alpha: 0.16),
+              decoration: BoxDecoration(color: (won ? _win : _loss).withValues(alpha: 0.16), borderRadius: BorderRadius.circular(6)),
               child: Text(won ? "G" : "P", style: _s(12, w: FontWeight.w800, c: won ? _win : _loss)),
             ),
             const SizedBox(width: 12),

@@ -86,6 +86,8 @@ class Endpoints {
   static const deviceToken = "$base/notifications/device-token";
 
   // Árbitro desde la app
+  /// Solicitudes de la mesa para enlazar mi cuenta con un inscrito a mano.
+  static const myAccountLinks = "$base/tournament/player/account-links";
   static const refereeMyMatches = "$base/bracket/referee/my-matches";
   static const refereeClaim = "$base/bracket/referee/claim";
 

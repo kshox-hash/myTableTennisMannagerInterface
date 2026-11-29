@@ -1,3 +1,4 @@
+import "package:myttmi/features/player/presentation/account_link_dialog.dart";
 import "package:myttmi/features/shell/settings_screen.dart";
 import "package:myttmi/features/referee/referee_scan_screen.dart";
 import "package:myttmi/features/shell/section_hubs.dart";
@@ -48,7 +49,10 @@ class _AppShellState extends State<AppShell>
   // mientras tanto? Se muestra la celebración sin tener que reiniciarla.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && mounted) Celebrations.check(context);
+    if (state == AppLifecycleState.resumed && mounted) {
+      Celebrations.check(context);
+      AccountLinks.check(context);
+    }
   }
 
   int _index = 0;
@@ -245,6 +249,15 @@ class _AppShellState extends State<AppShell>
     });
   }
 
+  // Llegó un aviso con la app abierta: puede ser que la mesa pida confirmar.
+  int _lastUnread = 0;
+  void _onUnread() {
+    final now = NotificationPopups.unread.value;
+    final grew = now > _lastUnread;
+    _lastUnread = now;
+    if (grew && mounted) AccountLinks.check(context);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -259,11 +272,14 @@ class _AppShellState extends State<AppShell>
       if (mounted) await AppUpdate.suggest(context);
     });
     // Avisos tipo Facebook de las notificaciones nuevas (abajo a la izquierda).
+    AccountLinks.reset();
+    NotificationPopups.unread.addListener(_onUnread);
     NotificationPopups.start();
     // Posición final de un campeonato recién terminado (aparece sola).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Future.delayed(const Duration(milliseconds: 1200), () {
         if (mounted) Celebrations.check(context);
+        if (mounted) AccountLinks.check(context);
       });
     });
     _loadMe();
@@ -282,6 +298,7 @@ class _AppShellState extends State<AppShell>
     WidgetsBinding.instance.removeObserver(this);
     if (ToastLayout.shellRoute == ModalRoute.of(context)) ToastLayout.shellRoute = null;
     DeepLinks.shellGone();
+    NotificationPopups.unread.removeListener(_onUnread);
     NotificationPopups.stop();
     _pulse.dispose();
     super.dispose();

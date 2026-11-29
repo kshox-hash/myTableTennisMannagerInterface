@@ -1,5 +1,6 @@
 import "package:myttmi/features/player/presentation/celebration_dialog.dart";
 import "package:flutter/material.dart";
+import "package:myttmi/features/player/presentation/account_link_dialog.dart";
 import "package:myttmi/features/tournament/api/tournament_api.dart";
 import "package:myttmi/features/notifications/models/notification_model.dart";
 import "package:myttmi/routes/app_routes.dart";
@@ -12,6 +13,11 @@ void openNotification(NavigatorState nav, AppNotification n) {
   // "¡Eres campeón!" / posición final: abre el resumen con el podio.
   if (n.type == "final_position" && n.idCategory != null) {
     Celebrations.showForCategory(nav.context, n.idCategory!);
+    return;
+  }
+  // "¿Eres tú?": aceptar o rechazar que enlacen la cuenta.
+  if (n.type == "account_link_request") {
+    AccountLinks.check(nav.context, force: true);
     return;
   }
   // "Te toca arbitrar": directo a la pantalla para anotar.

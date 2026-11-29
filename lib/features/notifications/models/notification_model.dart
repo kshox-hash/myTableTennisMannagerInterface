@@ -31,6 +31,7 @@ final Map<String, String> _typeIcon = {
   "club_join_approved": "🤝",
   "club_join_rejected": "🚫",
   "followed_update": "👀",
+  "account_link_request": "🔗",
 };
 
 String notificationIcon(String type) => _typeIcon[type] ?? "🔔";
