@@ -187,7 +187,7 @@ class HomeGroupTable extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(me ? "Tú" : r.playerName,
+                Text(r.playerName,
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: _s(13, w: me ? FontWeight.w800 : FontWeight.w500)),
                 if ((r.clubName ?? "").trim().isNotEmpty)
                   Text(r.clubName!.trim(), maxLines: 1, overflow: TextOverflow.ellipsis, style: _s(11, c: _faint)),

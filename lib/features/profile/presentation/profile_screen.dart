@@ -9,6 +9,7 @@ import "package:myttmi/core/ui/section_card.dart";
 import "package:myttmi/core/ui/app_button.dart";
 import "package:flutter/material.dart";
 import "package:myttmi/core/ui/user_avatar.dart";
+import "package:myttmi/core/ui/avatar_frames.dart";
 import "package:myttmi/core/ui/app_toast.dart";
 import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/ui/confirm_dialog.dart";
@@ -407,13 +408,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 ),
                               ),
                             ),
+                            // Mis marcos antes de Mis datos (como la web).
+                            if (p.avatarFramesOwned.any((id) => avatarFrameOf(id) != null)) ...[
+                              const SizedBox(height: 14),
+                              _MyFrames(profile: p, onChanged: (frame) => setState(() => p.avatarFrame = frame)),
+                            ],
                             const SizedBox(height: 14),
                             // Datos en un solo panel negro con filete (como el
                             // botón de Google del login), grilla 2×2 con divisores.
                             _MyData(
                               onEdit: () => _startEditing(p),
                               rows: [
-                                ("Nombre", p.displayName),
                                 ("Género", (p.gender ?? "").isEmpty ? "—" : _genderLabel(p.gender)),
                                 ("Mano", UserProfile.handLabels[p.dominantHand] ?? "—"),
                                 ("Goma del derecho", UserProfile.rubberLabels[p.forehandRubber] ?? "—"),
@@ -427,7 +432,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               const SizedBox(height: 14),
                               FutureBuilder<List<PlayerAchievement>>(
                                 future: achievementsFuture,
-                                builder: (context, aSnap) => AchievementsCard(flat: true, achievements: aSnap.data ?? [], showEmpty: aSnap.connectionState == ConnectionState.done, shareAs: p.displayName),
+                                builder: (context, aSnap) => AchievementsCard(flat: true, band: false, achievements: aSnap.data ?? [], showEmpty: aSnap.connectionState == ConnectionState.done, shareAs: p.displayName),
                               ),
                             ],
                             const SizedBox(height: 14),
@@ -580,6 +585,7 @@ class _ClubSectionState extends State<_ClubSection> {
   Widget build(BuildContext context) {
     return SectionCard(
       flat: true,
+      band: false,
       title: "Mi club",
       icon: Icons.shield_rounded,
       child: Column(
@@ -594,34 +600,16 @@ class _ClubSectionState extends State<_ClubSection> {
               ),
             )
           else if (widget.currentClub != null) ...[
-            Row(
-              children: [
-                Icon(Icons.groups_2_rounded, color: AppColors.scorifyMint, size: 18),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text.rich(
-                    TextSpan(
-                      style: AppTypography.bodyMuted,
-                      children: [
-                        const TextSpan(text: "Perteneces a "),
-                        TextSpan(
-                          text: widget.currentClub,
-                          style: AppTypography.bodyText.copyWith(fontWeight: FontWeight.w600),
-                        ),
-                        // Sello de verificado (como en la web): te aceptó un club con administrador.
-                        if (widget.verified)
-                          const WidgetSpan(
-                            alignment: PlaceholderAlignment.middle,
-                            child: Padding(padding: EdgeInsets.only(left: 5), child: VerifiedBadge(size: 17)),
-                          ),
-                        const TextSpan(text: "."),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
+            // El nombre del club ya va bajo tu nombre (como la web): aquí solo
+            // el sello si te aceptó un club con administrador.
+            if (widget.verified) ...[
+              Row(children: [
+                const VerifiedBadge(size: 17),
+                const SizedBox(width: 6),
+                Text("Aceptado por tu club", style: AppTypography.bodyMuted),
+              ]),
+              const SizedBox(height: 12),
+            ],
             if (_myRequest == null && !_changing)
               Wrap(spacing: 8, children: [
                 if (_clubs.isNotEmpty) OutlinePillButton(label: "Cambiar de club", onTap: _busy ? () {} : () => setState(() => _changing = true)),
@@ -921,6 +909,31 @@ class _ProfileHero extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, 4, 0, 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // Con marco de regalo (Interclubes Cordillera): el marco grande al
+        // medio y nombre, chip y club centrados debajo (como la web).
+        if (avatarFrameOf(p.avatarFrame) != null)
+          Column(children: [
+            FramedAvatar(
+              frame: avatarFrameOf(p.avatarFrame)!,
+              size: 200,
+              avatar: (s) => UserAvatar(userId: p.idUser, url: p.avatarUrl, size: s),
+            ),
+            const SizedBox(height: 4),
+            PanelChip(label: "Jugador", icon: Icons.sports_tennis_rounded, color: AppColors.scorifyMint),
+            const SizedBox(height: 8),
+            Text(p.displayName,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontFamily: AppTypography.display, fontSize: 23, height: 1.15, fontWeight: FontWeight.w800, color: AppColors.scorifyText)),
+            if ((p.club ?? "").trim().isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(Icons.shield_outlined, size: 15, color: AppColors.scorifyTextMuted),
+                const SizedBox(width: 6),
+                Flexible(child: Text(p.club!.trim(), style: AppTypography.bodyMuted.copyWith(fontSize: 14))),
+              ]),
+            ],
+          ])
+        else
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Container(
             padding: const EdgeInsets.all(4),
@@ -970,6 +983,121 @@ class _ProfileHero extends StatelessWidget {
   }
 }
 
+/// "Mis marcos": los marcos de avatar que ganó el jugador (los da el
+/// superadmin). Toca uno para ponértelo o "Sin marco" para sacarlo (como la web).
+class _MyFrames extends StatefulWidget {
+  final UserProfile profile;
+  final ValueChanged<String?> onChanged;
+  const _MyFrames({required this.profile, required this.onChanged});
+
+  @override
+  State<_MyFrames> createState() => _MyFramesState();
+}
+
+class _MyFramesState extends State<_MyFrames> {
+  bool _busy = false;
+
+  Future<void> _pick(String? frame) async {
+    if (_busy || frame == widget.profile.avatarFrame) return;
+    setState(() => _busy = true);
+    try {
+      final saved = await ProfileApi().setAvatarFrame(frame);
+      widget.onChanged(saved);
+      if (mounted) showToast(context, saved != null ? "Marco puesto" : "Marco sacado");
+    } catch (_) {
+      if (mounted) showToast(context, "No se pudo cambiar el marco. Intenta de nuevo.", error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.profile;
+    final ids = p.avatarFramesOwned.where((id) => avatarFrameOf(id) != null).toList();
+    // Fichas del mismo tamaño (como la web): la puesta con borde lima y un
+    // visto en la esquina.
+    Widget option(String? id, String label, Widget preview) {
+      final on = id == p.avatarFrame;
+      return Opacity(
+        opacity: _busy ? 0.6 : 1,
+        child: Material(
+          color: on ? AppColors.scorifyButterfly.withValues(alpha: 0.07) : Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: on ? AppColors.scorifyButterfly.withValues(alpha: 0.6) : AppColors.scorifyInk.withValues(alpha: 0.08)),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: _busy ? null : () => _pick(id),
+            child: SizedBox(
+              width: 116,
+              child: Stack(children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
+                  child: Column(children: [
+                    SizedBox(width: 92, height: 92, child: Center(child: preview)),
+                    const SizedBox(height: 6),
+                    SizedBox(
+                      height: 30,
+                      child: Center(
+                        child: Text(label,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            style: TextStyle(
+                                fontFamily: AppTypography.body,
+                                fontSize: 12,
+                                height: 1.2,
+                                fontWeight: FontWeight.w600,
+                                color: on ? AppColors.scorifyButterfly : AppColors.scorifyText)),
+                      ),
+                    ),
+                  ]),
+                ),
+                if (on)
+                  Positioned(
+                    right: 6,
+                    top: 6,
+                    child: Container(
+                      width: 20,
+                      height: 20,
+                      decoration: BoxDecoration(color: AppColors.scorifyButterfly, shape: BoxShape.circle),
+                      child: Icon(Icons.check_rounded, size: 14, color: AppColors.scorifyOnMint),
+                    ),
+                  ),
+              ]),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return EdgeToEdge(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // Título como las demás secciones del perfil (sin franja, como la web).
+        const PanelTitleBar(title: "Mis marcos", icon: Icons.diamond_outlined),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+          child: Text("Elige cuál ven los demás en tu ficha y en el cartel del partido.",
+              style: TextStyle(fontFamily: AppTypography.body, fontSize: 12.5, color: AppColors.scorifyTextMuted)),
+        ),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: Row(children: [
+            option(null, "Sin marco", UserAvatar(userId: p.idUser, url: p.avatarUrl, size: 58, name: p.displayName)),
+            for (final id in ids) ...[
+              const SizedBox(width: 10),
+              option(id, avatarFrameOf(id)!.name,
+                  FramedAvatar(frame: avatarFrameOf(id)!, size: 92, avatar: (s) => UserAvatar(userId: p.idUser, url: p.avatarUrl, size: s, name: p.displayName))),
+            ],
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
 /// "Mis datos" como la web: etiqueta a la izquierda, valor a la derecha.
 class _MyData extends StatelessWidget {
   final List<(String, String)> rows;
@@ -980,20 +1108,15 @@ class _MyData extends StatelessWidget {
   Widget build(BuildContext context) {
     return EdgeToEdge(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Container(
-          color: AppColors.scorifyMint.withValues(alpha: 0.09),
-          padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
-          child: Row(children: [
-            Expanded(
-              child: Text("Mis datos",
-                  style: TextStyle(fontFamily: AppTypography.display, fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.scorifyInk)),
-            ),
-            TextButton.icon(
-              onPressed: onEdit,
-              icon: Icon(Icons.edit_outlined, size: 16, color: AppColors.scorifyMint),
-              label: Text("Editar", style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.scorifyMint)),
-            ),
-          ]),
+        // Título como las demás secciones del perfil (sin franja, como la web).
+        PanelTitleBar(
+          title: "Mis datos",
+          icon: Icons.badge_outlined,
+          trailing: TextButton.icon(
+            onPressed: onEdit,
+            icon: Icon(Icons.edit_outlined, size: 16, color: AppColors.scorifyMint),
+            label: Text("Editar", style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.scorifyMint)),
+          ),
         ),
         for (var i = 0; i < rows.length; i++) ...[
           if (i > 0) Divider(height: 1, thickness: 1, indent: 16, endIndent: 16, color: AppColors.scorifyHairline),

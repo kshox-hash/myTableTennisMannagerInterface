@@ -14,7 +14,6 @@ import "package:myttmi/features/player/presentation/celebration_dialog.dart";
 import 'package:myttmi/core/storage/session_storage.dart';
 import "package:myttmi/core/ui/panel_style.dart";
 import "package:myttmi/core/ui/app_button.dart";
-import "package:myttmi/features/home/presentation/my_matches_screen.dart";
 import "package:myttmi/core/constants/app_typography.dart";
 import "package:myttmi/core/ui/top_header.dart";
 import "package:myttmi/features/shell/shell_preload.dart";
@@ -646,12 +645,15 @@ class _HomeScreenState extends State<HomeScreen>
     return HomeMatchCard(
       tournamentName: [m.tournamentName, if (stage.isNotEmpty) stage].join(" · "),
       myId: _profile?.idUser,
+      myName: _profile?.displayName,
       myAvatarUrl: _profile?.avatarUrl,
       myClub: _profile?.club,
       opponentId: m.opponentId,
       opponentName: m.opponentName ?? "Por definir",
       opponentAvatarUrl: m.opponentAvatarUrl,
       opponentClub: m.opponentClub,
+      myFrame: _profile?.avatarFrame,
+      opponentFrame: m.opponentAvatarFrame,
       when: when,
       // "¿Cuánto me falta?": el servidor ya manda la posición en la cola y
       // la mesa que bloquea al rival — antes se mostraba solo "En cola".
@@ -798,23 +800,7 @@ class _HomeScreenState extends State<HomeScreen>
                         }),
                         const SizedBox(height: 10),
                         matches,
-                        // Más de un partido por jugar: acceso a la lista completa.
-                        if ((_dashboard?.otherNextMatches.length ?? 0) > 0) ...[
-                          const SizedBox(height: 8),
-                          AppButton.outline(
-                            label: "Ver todos mis partidos",
-                            icon: Icons.format_list_bulleted_rounded,
-                            onPressed: () async {
-                              final d = _dashboard!;
-                              final ids = {d.nextMatch!.idTournament, ...d.otherNextMatches.map((m) => m.idTournament)}.toList();
-                              await Navigator.push(
-                                context,
-                                CyberPageRoute(builder: (_) => MyMatchesScreen(myUserId: _profile?.idUser ?? "", tournamentIds: ids)),
-                              );
-                              if (mounted) _load(silent: true);
-                            },
-                          ),
-                        ],
+                        // Sin "Ver todos mis partidos": repetía "Mis partidos" del título.
                       ],
                       // Mis grupos: UNA tarjeta; con varias categorías, chips arriba
                       // para cambiar (antes una tabla completa por categoría, una
@@ -845,7 +831,8 @@ class _HomeScreenState extends State<HomeScreen>
                               child: HomeGroupTable(
                                 key: ValueKey(g.match.idCategory),
                                 groupName: g.match.groupName ?? g.group ?? "",
-                                category: g.match.categoryDisplay,
+                                // Con pestañas la categoría ya está en la pestaña: no se repite.
+                                category: _myGroups.length > 1 ? "" : g.match.categoryDisplay,
                                 standings: g.all,
                                 myId: _profile?.idUser ?? "",
                                 hasSilver: g.silver,

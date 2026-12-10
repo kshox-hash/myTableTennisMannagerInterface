@@ -24,6 +24,8 @@ class PromptSheet extends StatelessWidget {
   final Widget? extra;
   /// Etiqueta chica sobre el título (p. ej. "Versión 1.0.0 (89)").
   final String? eyebrow;
+  /// En vez del ícono de arriba (p. ej. el marco ganado, grande).
+  final Widget? hero;
   /// Acción peligrosa (eliminar, cerrar sesión…): en rojo.
   final bool danger;
   /// El botón secundario como botón con borde (una opción real, p. ej.
@@ -45,6 +47,7 @@ class PromptSheet extends StatelessWidget {
     this.onSecondary,
     this.extra,
     this.eyebrow,
+    this.hero,
     this.danger = false,
     this.secondaryOutlined = false,
     this.busy = false,
@@ -105,7 +108,7 @@ class PromptSheet extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Center(child: _HeroIcon(icon: icon, color: danger ? AppColors.scorifyNegative : AppColors.scorifyMint)),
+          Center(child: hero ?? _HeroIcon(icon: icon, color: danger ? AppColors.scorifyNegative : AppColors.scorifyMint)),
           const SizedBox(height: 18),
           if (eyebrow != null) ...[
             Center(

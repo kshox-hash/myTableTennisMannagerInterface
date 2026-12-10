@@ -65,6 +65,8 @@ class Endpoints {
 
   // PERFIL
   static const me = "$base/users/me";
+  /// PUT { frame } — ponerse o sacarse un marco de avatar de regalo.
+  static const avatarFrame = "$base/users/me/avatar-frame";
   static const myStats = "$base/users/me/stats";
 
   static const lookupPlayerByEmail = "$base/users/lookup";

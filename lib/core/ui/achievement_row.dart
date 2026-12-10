@@ -156,7 +156,9 @@ class AchievementsCard extends StatefulWidget {
   final String? shareAs;
   /// Estilo lista (de borde a borde, sin tarjeta).
   final bool flat;
-  const AchievementsCard({super.key, required this.achievements, this.showEmpty = false, this.shareAs, this.flat = false});
+  /// Con la franja de color detrás del título (estilo lista).
+  final bool band;
+  const AchievementsCard({super.key, required this.achievements, this.showEmpty = false, this.shareAs, this.flat = false, this.band = true});
 
   @override
   State<AchievementsCard> createState() => _AchievementsCardState();
@@ -172,15 +174,13 @@ class _AchievementsCardState extends State<AchievementsCard> {
       ..sort((a, b) => (b.eventDate ?? "").compareTo(a.eventDate ?? ""));
     if (list.isEmpty && !widget.showEmpty) return const SizedBox.shrink();
 
-    final golds = list.where((a) => a.position == 1).length;
-    final silvers = list.where((a) => a.position == 2).length;
-    final bronzes = list.where((a) => a.position >= 3).length;
     final shown = _all ? list : list.take(_preview).toList();
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: SectionCard(
         flat: widget.flat,
+        band: widget.band,
         title: "Logros",
         icon: Icons.emoji_events_rounded,
         trailing: list.isEmpty
@@ -214,17 +214,7 @@ class _AchievementsCardState extends State<AchievementsCard> {
                 ),
               )
             else ...[
-              // Medallero: cuántos títulos de cada tipo.
-              Row(
-                children: [
-                  Expanded(child: _Count(position: 1, count: golds, label: "Campeón")),
-                  const SizedBox(width: 8),
-                  Expanded(child: _Count(position: 2, count: silvers, label: "Subcampeón")),
-                  const SizedBox(width: 8),
-                  Expanded(child: _Count(position: 3, count: bronzes, label: "3er lugar")),
-                ],
-              ),
-              const SizedBox(height: 10),
+              // Sin el medallero de cuadritos: repetía los podios de la lista.
               for (var i = 0; i < shown.length; i++) ...[
                 if (i > 0) Divider(height: 1, thickness: 1, color: AppColors.scorifySelected),
                 AchievementRow(achievement: shown[i], shareAs: widget.shareAs),
@@ -240,39 +230,6 @@ class _AchievementsCardState extends State<AchievementsCard> {
             ],
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _Count extends StatelessWidget {
-  final int position;
-  final int count;
-  final String label;
-  const _Count({required this.position, required this.count, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    // Compacto: medalla, número y nombre en una fila baja (antes un bloque
-    // alto por medalla, se veía demasiado grande).
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-      decoration: panelBox(),
-      child: Row(
-        children: [
-          Medal(position: position, size: 24, dim: count == 0),
-          const SizedBox(width: 7),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text("$count",
-                  style: TextStyle(fontFamily: AppTypography.display, fontSize: 16, height: 1.1, fontWeight: FontWeight.w800, color: AppColors.scorifyText)),
-              Text(label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.scorifyTextMuted)),
-            ]),
-          ),
-        ],
       ),
     );
   }

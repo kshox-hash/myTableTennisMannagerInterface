@@ -77,6 +77,17 @@ class ProfileApi {
     return UserProfile.fromJson(decoded["data"] as Map<String, dynamic>);
   }
 
+  /// Ponerse un marco (uno de los ganados) o sacárselo (null).
+  Future<String?> setAvatarFrame(String? frame) async {
+    final uri = Uri.parse("$baseUrl${Endpoints.avatarFrame}");
+    final res = await apiHttp.put(uri, headers: await _authHeaders(), body: jsonEncode({"frame": frame}));
+    final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode != 200 || decoded["ok"] != true) {
+      throw Exception(decoded["message"] ?? "No se pudo cambiar el marco");
+    }
+    return (decoded["data"] as Map<String, dynamic>?)?["avatar_frame"] as String?;
+  }
+
   Future<PlayerStats> getStats() async {
     final uri = Uri.parse("$baseUrl${Endpoints.myStats}");
     final res = await apiHttp.get(uri, headers: await _authHeaders());

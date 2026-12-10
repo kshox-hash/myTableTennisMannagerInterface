@@ -8,6 +8,7 @@ import "package:myttmi/routes/app_routes.dart";
 import "package:flutter/material.dart";
 import "package:myttmi/core/ui/match_list.dart";
 import "package:myttmi/core/ui/user_avatar.dart";
+import 'package:myttmi/core/ui/avatar_frames.dart';
 import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/constants/app_typography.dart";
 import "package:myttmi/core/ui/achievement_row.dart";
@@ -112,11 +113,19 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
                               border: Border.all(color: AppColors.scorifyCardBorder),
                             ),
                             child: Column(children: [
-                              Container(
-                                padding: const EdgeInsets.all(4),
-                                decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.scorifyInput),
-                                child: UserAvatar(userId: p.idUser, url: p.avatarUrl, size: 92, name: p.displayName),
-                              ),
+                              // Marco de regalo (Interclubes Cordillera) si lo tiene.
+                              if (avatarFrameOf(p.avatarFrame) != null)
+                                FramedAvatar(
+                                  frame: avatarFrameOf(p.avatarFrame)!,
+                                  size: 200,
+                                  avatar: (s) => UserAvatar(userId: p.idUser, url: p.avatarUrl, size: s, name: p.displayName),
+                                )
+                              else
+                                Container(
+                                  padding: const EdgeInsets.all(4),
+                                  decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.scorifyInput),
+                                  child: UserAvatar(userId: p.idUser, url: p.avatarUrl, size: 92, name: p.displayName),
+                                ),
                               const SizedBox(height: 14),
                               Text(p.displayName,
                                   textAlign: TextAlign.center,

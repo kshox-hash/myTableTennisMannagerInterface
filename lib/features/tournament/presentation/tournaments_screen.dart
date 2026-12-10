@@ -1,4 +1,3 @@
-import "package:myttmi/core/ui/flat_tabs.dart";
 import "package:myttmi/core/ui/effects.dart";
 import "package:myttmi/features/home/widget/ef_nav_bar.dart";
 import "package:myttmi/core/ui/panel_style.dart";
@@ -246,14 +245,10 @@ class _TournamentsScreenState extends State<TournamentsScreen>
                     const SizedBox(height: 14),
                   ],
                   ...staggerChildren([
-                  pad(Text(
-                    "Descubre tu próximo campeonato de tenis de mesa.",
-                    style: AppTypography.bodyMuted,
-                  )),
-                  const SizedBox(height: 14),
+                  // Sin la frase "Descubre tu próximo campeonato…" y sin la
+                  // segunda fila de pestañas (Todos/Próximos/…): el estado va
+                  // en un selector junto a la región (como la web).
                   pad(_filtersCard()),
-                  const SizedBox(height: 14),
-                  pad(_filterChips()),
                   const SizedBox(height: 14),
                   if (_loading)
                     const Padding(
@@ -309,15 +304,21 @@ class _TournamentsScreenState extends State<TournamentsScreen>
       padding: EdgeInsets.zero,
       child: Column(
         children: [
-          TextField(
-            controller: _searchCtrl,
-            textInputAction: TextInputAction.search,
-            onSubmitted: (_) => _search(),
-            style: AppTypography.bodyText,
-            decoration: _inputDeco(
-              hint: "Buscar por nombre, región o categoría…",
+          Row(children: [
+            Expanded(
+              child: TextField(
+                controller: _searchCtrl,
+                textInputAction: TextInputAction.search,
+                onSubmitted: (_) => _search(),
+                style: AppTypography.bodyText,
+                decoration: _inputDeco(
+                  hint: "Buscar por nombre, región o categoría…",
+                ),
+              ),
             ),
-          ),
+            const SizedBox(width: 10),
+            AppButton(label: "Buscar", onPressed: _search, height: 46, expand: false),
+          ]),
           const SizedBox(height: 10),
           Row(
             children: [
@@ -356,7 +357,24 @@ class _TournamentsScreenState extends State<TournamentsScreen>
                 ),
               ),
               const SizedBox(width: 10),
-              AppButton(label: "Buscar", onPressed: _search, height: 46, expand: false),
+              Expanded(
+                child: DropdownButtonFormField<_ActiveFilter>(
+                  initialValue: _activeFilter,
+                  isExpanded: true,
+                  dropdownColor: AppColors.scorifyDeep,
+                  borderRadius: BorderRadius.circular(Panel.radius),
+                  icon: Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.scorifyTextMuted),
+                  style: AppTypography.bodyText,
+                  decoration: _inputDeco(),
+                  items: [
+                    for (final e in _filterLabels.entries)
+                      DropdownMenuItem(value: e.key, child: Text(e.value, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  ],
+                  onChanged: (k) {
+                    if (k != null) _setFilter(k);
+                  },
+                ),
+              ),
             ],
           ),
         ],
@@ -364,34 +382,19 @@ class _TournamentsScreenState extends State<TournamentsScreen>
     );
   }
 
-  Widget _filterChips() {
-    const labels = {
-      _ActiveFilter.all: "Todos",
-      _ActiveFilter.upcoming: "Próximos",
-      _ActiveFilter.ongoing: "En curso",
-      _ActiveFilter.finished: "Finalizados",
-    };
-    // Una sola fila de ancho parejo: con 4 opciones un Wrap bajaba
-    // "Finalizados" a una segunda línea en celulares angostos.
-    // Barra segmentada premium: negro translúcido con filete fino y esquinas
-    // rectas (como el botón "Buscar campeonatos" del Inicio).
-    // Filtros planos (texto + raya celeste), sin pastillas.
-    final keys = labels.keys.toList();
-    return FlatTabs(
-      labels: labels.values.toList(),
-      selected: keys.indexOf(_activeFilter),
-      scrollable: true,
-      baseline: false,
-      height: 40,
-      onTap: (i) {
-        final k = keys[i];
-        setState(() => _activeFilter = k);
-        // El filtro trabaja sobre lo cargado: con un filtro, se traen
-        // todas las páginas (si no, "Finalizados" salía vacío porque
-        // los terminados quedan al final de la lista).
-        if (k != _ActiveFilter.all) _loadAll();
-      },
-    );
+  static const _filterLabels = {
+    _ActiveFilter.all: "Todos los estados",
+    _ActiveFilter.upcoming: "Próximos",
+    _ActiveFilter.ongoing: "En curso",
+    _ActiveFilter.finished: "Finalizados",
+  };
+
+  void _setFilter(_ActiveFilter k) {
+    setState(() => _activeFilter = k);
+    // El filtro trabaja sobre lo cargado: con un filtro, se traen
+    // todas las páginas (si no, "Finalizados" salía vacío porque
+    // los terminados quedan al final de la lista).
+    if (k != _ActiveFilter.all) _loadAll();
   }
 
   InputDecoration _inputDeco({String? hint}) {

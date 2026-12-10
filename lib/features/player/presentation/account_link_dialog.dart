@@ -9,6 +9,8 @@ import "package:myttmi/core/helpers/endpoints.dart";
 import "package:myttmi/core/helpers/text_format.dart";
 import "package:myttmi/core/storage/session_storage.dart";
 import "package:myttmi/core/ui/prompt_sheet.dart";
+import "package:myttmi/core/ui/avatar_frames.dart";
+import "package:myttmi/core/ui/user_avatar.dart";
 import "package:myttmi/core/ui/app_toast.dart";
 import "package:myttmi/features/tournament/api/tournament_api.dart";
 
@@ -50,8 +52,17 @@ class AccountLinks {
       for (final r in rows) {
         if (_postponed.contains(r["id_request"].toString())) continue;
         if (!context.mounted) return;
+        _gift = null;
         final answered = await PromptSheet.show<bool>(context, builder: (_) => _AccountLinkDialog(request: r));
         if (answered != true) _postponed.add(r["id_request"].toString());
+        // Al vincular se ganó el marco de regalo del campeonato: se festeja.
+        final frame = avatarFrameOf(_gift);
+        _gift = null;
+        if (frame != null && context.mounted) {
+          final me = await SessionStorage().getUserId();
+          if (!context.mounted) return;
+          await PromptSheet.show<void>(context, builder: (ctx) => _GiftFrameSheet(frame: frame, userId: me));
+        }
       }
     } catch (_) {
       // Sin señal: se reintenta en el próximo aviso o al volver a la app.
@@ -61,6 +72,9 @@ class AccountLinks {
   }
 
   /// Cómo quedó la solicitud y si ya se había respondido en otro dispositivo.
+  /// Marco que regaló el campeonato al aceptar (lo deja _reply para check()).
+  static String? _gift;
+
   static Future<(bool linked, bool already)> _answer(String id, bool accept) async {
     final res = await apiHttp
         .post(_uri(id), headers: await _headers(), body: jsonEncode({"accept": accept}))
@@ -76,6 +90,7 @@ class AccountLinks {
       throw Exception(message);
     }
     final data = j?["data"] as Map<String, dynamic>?;
+    _gift = data?["gift_frame"] as String?;
     return (data == null ? accept : data["status"] == "accepted", data?["already"] == true);
   }
 
@@ -116,14 +131,17 @@ class _AccountLinkDialogState extends State<_AccountLinkDialog> {
       final (linked, already) = await AccountLinks._answer(widget.request["id_request"].toString(), accept);
       if (!mounted) return;
       // Vale la primera respuesta: si fue en otro dispositivo, se dice cómo quedó.
-      showToast(
-        context,
-        already
-            ? (linked
-                ? "Ya respondiste desde otro dispositivo: tu cuenta quedó enlazada."
-                : "Ya respondiste desde otro dispositivo: dijiste que no eres tú.")
-            : (linked ? "Listo: ya puedes ver tu grupo y tus partidos." : "Le avisamos a la mesa que no eres tú."),
-      );
+      // Con regalo no: enseguida sale el festejo y el aviso le taparía el título.
+      if (AccountLinks._gift == null) {
+        showToast(
+          context,
+          already
+              ? (linked
+                  ? "Ya respondiste desde otro dispositivo: tu cuenta quedó enlazada."
+                  : "Ya respondiste desde otro dispositivo: dijiste que no eres tú.")
+              : (linked ? "Listo: ya puedes ver tu grupo y tus partidos." : "Le avisamos a la mesa que no eres tú."),
+        );
+      }
       // El Inicio se recarga entero: aparecen el grupo y los partidos.
       if (linked) TournamentApi.enrollmentsChanged.value++;
       if (ModalRoute.of(context)?.isCurrent ?? false) Navigator.pop(context, true); // si ya lo cerró deslizando, no cerrar otra pantalla
@@ -179,6 +197,27 @@ class _AccountLinkDialogState extends State<_AccountLinkDialog> {
       onSecondary: () => _reply(false),
       busy: _sending,
       footnote: "Desliza hacia abajo para responder después.",
+    );
+  }
+}
+
+/// Festejo: al vincular la cuenta se ganó el marco de regalo del campeonato
+/// (ej. Interclubes Cordillera). Su foto dentro del marco animado, grande.
+class _GiftFrameSheet extends StatelessWidget {
+  final AvatarFrame frame;
+  final String? userId;
+  const _GiftFrameSheet({required this.frame, this.userId});
+
+  @override
+  Widget build(BuildContext context) {
+    return PromptSheet(
+      icon: Icons.card_giftcard_rounded,
+      hero: FramedAvatar(frame: frame, size: 190, avatar: (s) => UserAvatar(userId: userId, size: s)),
+      eyebrow: "Regalo",
+      title: "¡Te ganaste el marco ${frame.name}!",
+      message: "Ya lo llevas puesto: lo ven todos en tu ficha y en el cartel del partido. Puedes sacártelo cuando quieras en Mi perfil → Mis marcos.",
+      primaryLabel: "¡Genial!",
+      onPrimary: () => Navigator.pop(context),
     );
   }
 }

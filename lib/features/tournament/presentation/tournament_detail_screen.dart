@@ -381,8 +381,6 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
             child: Text("${c.categoryType} ${c.categoryRange} · ${_gender(c.gender)}".replaceAll("  ", " "),
                 style: TextStyle(fontFamily: AppTypography.display, fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.scorifyText)),
           ),
-          item(Icons.people_outline_rounded, "Jugadores (${c.enrolledCount})", () => _go(AppRoutes.tournamentPlayers)),
-          if (c.isEnrolled) item(Icons.person_pin_outlined, "Mi categoría", () => _goMyCategory(c)),
           if (canLeave) item(Icons.logout_rounded, "Anular inscripción", () => _unsubscribe(c), color: AppColors.scorifyNegative),
           const SizedBox(height: 8),
         ]),
@@ -435,9 +433,30 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
       _ => Icons.people_alt_rounded,
     };
 
-    return InkWell(
+    // Filas de menú a la vista (como la web): ícono, texto y flecha.
+    Widget menuRow(IconData icon, Color color, Widget label, VoidCallback onTap) => Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            child: Container(
+              decoration: BoxDecoration(border: Border(top: BorderSide(color: AppColors.scorifyHairline))),
+              padding: const EdgeInsets.fromLTRB(18, 12, 12, 12),
+              child: Row(children: [
+                Icon(icon, size: 19, color: color),
+                const SizedBox(width: 12),
+                Expanded(child: label),
+                Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.scorifyTextMuted),
+              ]),
+            ),
+          ),
+        );
+    final menuText = TextStyle(fontFamily: AppTypography.body, fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.scorifyText);
+    final canLeave = enrolled && c.phase == "enrollment";
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    InkWell(
       onTap: () => _openCategory(c),
-      onLongPress: enrolled ? () => _categoryMenu(c) : null,
+      onLongPress: canLeave ? () => _categoryMenu(c) : null,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
         child: Row(children: [
@@ -493,6 +512,23 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
                           maxLines: 2,
                           style: TextStyle(fontFamily: AppTypography.body, fontSize: 13.5, fontWeight: FontWeight.w700, color: statusColor)),
                     ),
+                    // El pago, al lado (antes solo en "Mis inscripciones").
+                    if (enrolled && (c.isPaid || c.inscriptionPrice > 0)) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: (c.isPaid ? AppColors.scorifyButterfly : AppColors.scorifyPending).withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text(c.isPaid ? "Pagada" : "Pago pendiente",
+                            style: TextStyle(
+                                fontFamily: AppTypography.body,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: c.isPaid ? AppColors.scorifyButterfly : AppColors.scorifyPending)),
+                      ),
+                    ],
                   ]),
                 ),
               ]),
@@ -521,19 +557,35 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
                 : enrolled
                     ? Row(key: const ValueKey("in"), mainAxisSize: MainAxisSize.min, children: [
                         Icon(Icons.check_circle_rounded, size: 26, color: AppColors.scorifyButterfly),
-                        IconButton(
-                          onPressed: () => _categoryMenu(c),
-                          icon: Icon(Icons.more_vert_rounded, size: 22, color: AppColors.scorifyTextMuted),
-                          tooltip: "Más opciones",
-                          visualDensity: VisualDensity.compact,
-                        ),
+                        // ⋮ solo para lo poco usado (anular la inscripción).
+                        if (canLeave)
+                          IconButton(
+                            onPressed: () => _categoryMenu(c),
+                            icon: Icon(Icons.more_vert_rounded, size: 22, color: AppColors.scorifyTextMuted),
+                            tooltip: "Más opciones",
+                            visualDensity: VisualDensity.compact,
+                          )
+                        else
+                          const SizedBox(width: 6),
                       ])
                     : const SizedBox.shrink(key: ValueKey("none")),
           ),
           Icon(Icons.chevron_right_rounded, size: 28, color: AppColors.scorifyTextMuted),
         ]),
       ),
-    );
+    ),
+    menuRow(
+      Icons.people_outline_rounded,
+      AppColors.scorifyMint,
+      Text.rich(TextSpan(children: [
+        const TextSpan(text: "Ver jugadores"),
+        TextSpan(text: " · ${c.enrolledCount}", style: TextStyle(fontWeight: FontWeight.w500, color: AppColors.scorifyTextMuted)),
+      ]), style: menuText),
+      () => _go(AppRoutes.tournamentPlayers),
+    ),
+    if (enrolled)
+      menuRow(Icons.emoji_events_outlined, AppColors.scorifyButterfly, Text("Mi categoría", style: menuText), () => _goMyCategory(c)),
+    ]);
   }
 
   @override
@@ -611,7 +663,9 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
                       ],
                       // Lo que se está jugando ahora, en todas las categorías (como la web).
                       LiveNowSection(tournamentId: t.idTournament),
-                      if (mine.isNotEmpty) ...[
+                      // Con pocas categorías repetía la lista de abajo ("Estás
+                      // inscrito" y el pago ya van en la categoría): solo con muchas.
+                      if (mine.isNotEmpty && t.categories.length > 3) ...[
                         const SizedBox(height: 22),
                         WebSectionLabel("Mis inscripciones", icon: Icons.how_to_reg_rounded, count: mine.length),
                         const SizedBox(height: 8),

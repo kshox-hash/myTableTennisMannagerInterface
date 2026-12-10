@@ -28,6 +28,9 @@ class SectionCard extends StatelessWidget {
   /// celeste (como los grupos y las categorías). La lista que la contiene
   /// debe dejar dibujar fuera (BleedClip + Clip.none).
   final bool flat;
+  /// Estilo lista: con la franja de color detrás del título (false = solo
+  /// el título celeste, como las secciones de Mi perfil en la web).
+  final bool band;
 
   const SectionCard({
     super.key,
@@ -41,6 +44,7 @@ class SectionCard extends StatelessWidget {
     this.gradient,
     this.fill = false,
     this.flat = false,
+    this.band = true,
   });
 
   static const _radius = Panel.radius;
@@ -65,8 +69,8 @@ class SectionCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Container(
-                  color: AppColors.scorifyMint.withValues(alpha: 0.09),
-                  padding: const EdgeInsets.only(bottom: 12),
+                  color: band ? AppColors.scorifyMint.withValues(alpha: 0.09) : null,
+                  padding: EdgeInsets.only(bottom: band ? 12 : 4),
                   child: header,
                 ),
                 body,

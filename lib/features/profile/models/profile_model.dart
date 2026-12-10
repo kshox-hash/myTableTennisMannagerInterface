@@ -15,6 +15,10 @@ class UserProfile {
   final String? country;
   /// Foto subida por el jugador (null = usar el avatar generado).
   final String? avatarUrl;
+  /// Marco de avatar puesto (id, ej. "cordillera") y los que ganó.
+  /// No es final: "Mis marcos" lo cambia sin recargar el perfil.
+  String? avatarFrame;
+  final List<String> avatarFramesOwned;
   /// "right-handed" | "left-handed" (como la web).
   final String? dominantHand;
   /// smooth | short_pips | medium_pips | long_pips | antispin
@@ -43,6 +47,8 @@ class UserProfile {
     this.birthDate,
     this.country,
     this.avatarUrl,
+    this.avatarFrame,
+    this.avatarFramesOwned = const [],
     this.dominantHand,
     this.forehandRubber,
     this.backhandRubber,
@@ -82,6 +88,8 @@ class UserProfile {
       birthDate: parseDate(json["birth_date"]),
       country: json["country"] as String?,
       avatarUrl: json["avatar_url"] as String?,
+      avatarFrame: json["avatar_frame"] as String?,
+      avatarFramesOwned: (json["avatar_frames_owned"] as List?)?.map((e) => e.toString()).toList() ?? const [],
       dominantHand: json["dominant_hand"] as String?,
       forehandRubber: json["forehand_rubber"] as String?,
       backhandRubber: json["backhand_rubber"] as String?,
@@ -123,6 +131,7 @@ class PublicPlayerProfile {
   final String? club;
   final String? gender;
   final String? avatarUrl;
+  final String? avatarFrame;
   final PlayerStats stats;
   final int tournamentsCount;
 
@@ -132,6 +141,7 @@ class PublicPlayerProfile {
     this.club,
     this.gender,
     this.avatarUrl,
+    this.avatarFrame,
     required this.stats,
     this.tournamentsCount = 0,
   });
@@ -148,6 +158,7 @@ class PublicPlayerProfile {
       club: json["club_name"] as String?,
       gender: json["gender"] as String?,
       avatarUrl: json["avatar_url"] as String?,
+      avatarFrame: json["avatar_frame"] as String?,
       stats: PlayerStats.fromJson(json["stats"] as Map<String, dynamic>?),
       tournamentsCount: int.tryParse("${json["tournaments_count"] ?? 0}") ?? 0,
     );

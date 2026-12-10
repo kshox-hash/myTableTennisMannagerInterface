@@ -7,6 +7,8 @@ import "package:myttmi/core/ui/top_header.dart";
 import "package:myttmi/core/ui/stat_gauge.dart";
 
 import "package:flutter/material.dart";
+import "package:myttmi/core/ui/avatar_cache.dart";
+import "package:myttmi/core/ui/avatar_frames.dart";
 import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/constants/app_typography.dart";
 import "package:myttmi/core/ui/app_button.dart";
@@ -288,12 +290,17 @@ class HomeProfileRow extends StatelessWidget {
 class HomeMatchCard extends StatelessWidget {
   final String tournamentName;
   final String? myId;
+  /// Tu nombre (en vez de "Tú": con nombre tiene más personalidad).
+  final String? myName;
   final String? myAvatarUrl;
   final String? myClub;
   final String? opponentId;
   final String opponentName;
   final String? opponentAvatarUrl;
   final String? opponentClub;
+  /// Marcos de avatar puestos (id) de cada uno.
+  final String? myFrame;
+  final String? opponentFrame;
   final String when; // "Sáb. 27 Sep\n15:30" o "Por definir"
   final String table; // "Mesa 4" / "En cola"
   final String? place;
@@ -312,12 +319,15 @@ class HomeMatchCard extends StatelessWidget {
     super.key,
     required this.tournamentName,
     this.myId,
+    this.myName,
     this.myAvatarUrl,
     this.myClub,
     this.opponentId,
     required this.opponentName,
     this.opponentAvatarUrl,
     this.opponentClub,
+    this.myFrame,
+    this.opponentFrame,
     required this.when,
     required this.table,
     this.place,
@@ -331,6 +341,51 @@ class HomeMatchCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Marco de regalo (Interclubes Cordillera): si alguno de los dos lo tiene,
+    // los dos lugares usan el alto del marco para que los nombres calcen.
+    const frameSize = 150.0;
+    final anyFrame = avatarFrameOf(myFrame) != null || avatarFrameOf(opponentFrame) != null;
+    Widget face(String? id, String? url, String name, double size) =>
+        (url ?? '').trim().isNotEmpty || AvatarCache.urlFor(id) != null
+            ? UserAvatar(userId: id, url: url, size: size)
+            : Container(
+                width: size,
+                height: size,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: _mint.withValues(alpha: 0.15)),
+                child: Text(name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase(),
+                    style: TextStyle(fontFamily: 'Montserrat', fontSize: size * 0.41, fontWeight: FontWeight.w700, color: _mint)),
+              );
+    Widget avatarOf(String? id, String? url, String name) {
+      final frame = avatarFrameOf(id == myId ? myFrame : opponentFrame);
+      if (frame != null) {
+        // Foco de luz detrás del marco: presentación de jugadores (como la web).
+        return SizedBox(
+          width: frameSize,
+          height: frameSize,
+          child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+            Positioned(
+              left: -frameSize * 0.12,
+              right: -frameSize * 0.12,
+              top: -frameSize * 0.12,
+              bottom: -frameSize * 0.12,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(colors: [_mint.withValues(alpha: 0.16), _mint.withValues(alpha: 0)]),
+                  ),
+                ),
+              ),
+            ),
+            FramedAvatar(frame: frame, size: frameSize, avatar: (s) => face(id, url, name, s)),
+          ]),
+        );
+      }
+      final plain = face(id, url, name, 56);
+      return anyFrame ? SizedBox(height: frameSize, child: Center(child: plain)) : plain;
+    }
+
     Widget player(String? id, String? url, String name, String? club, {VoidCallback? onTap}) => InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(Panel.radius),
@@ -338,16 +393,11 @@ class HomeMatchCard extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            padding: const EdgeInsets.all(2),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: _mint.withValues(alpha: 0.7), width: 1.5),
-            ),
-            child: maybeHero(
-              matchId != null && id != null ? matchAvatarHeroTag(matchId!, id) : null,
-              UserAvatar(userId: id, url: url, size: 52),
-            ),
+          // Plano (como la web): sin anillo; sin foto, círculo celeste
+          // suave con la inicial.
+          maybeHero(
+            matchId != null && id != null ? matchAvatarHeroTag(matchId!, id) : null,
+            avatarOf(id, url, name),
           ),
           const SizedBox(height: 8),
           Text(
@@ -370,15 +420,6 @@ class HomeMatchCard extends StatelessWidget {
     );
     // Panel tipo "ficha": etiqueta en mayúsculas con su bajada a la
     // izquierda y el dato en una caja oscura con filete a la derecha.
-    Widget cell(String label, String value) => Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: _t(10, w: FontWeight.w800, c: AppColors.scorifyTextFaint, ls: 1.1)),
-            const SizedBox(height: 3),
-            Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(14.5, w: FontWeight.w700, c: AppColors.scorifyInk)),
-          ],
-        );
-
     Widget field(String label, String hint, String value) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 7),
       child: Row(
@@ -413,50 +454,14 @@ class HomeMatchCard extends StatelessWidget {
       ),
     );
     Widget divider() => Container(height: 1, color: AppColors.scorifyCardBorder.withValues(alpha: 0.7));
-    // Botón de panel: degradado vertical de casi negro arriba a verde
-    // azulado abajo, con la última franja un poco más clara, y filete gris
-    // (medido de la referencia). El principal, igual pero el verde azulado
-    // tira al celeste de la marca.
-    Widget panelButton(String label, VoidCallback? onTap, {bool primary = false}) => Expanded(
-      child: Container(
-        decoration: BoxDecoration(
-          // Flat: principal celeste sólido, secundario gris liso.
-          borderRadius: BorderRadius.circular(Panel.buttonRadius),
-          color: onTap == null ? Panel.field : (primary ? null : AppColors.scorifyHairline),
-          gradient: onTap != null && primary ? AppColors.primaryButton : null,
-        ),
-        child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(Panel.buttonRadius),
-          child: SizedBox(
-            height: 40,
-            child: Center(
-              child: Text(
-                label,
-                style: _t(13.5, w: FontWeight.w600, c: onTap == null ? AppColors.scorifyTextFaint : (primary ? AppColors.scorifyOnMint : AppColors.scorifyText)),
-              ),
-            ),
-          ),
-        ),
-        ),
-      ),
-    );
-    final hasPlace = (place ?? "").trim().isNotEmpty;
 
     // Panel medido de la referencia: filete verde azulado oscuro alrededor,
     // línea encendida de 1 px en el borde superior, franja de título gris
     // neutra y, debajo de ella, una línea que pasa de gris en las puntas a
     // verde azulado brillante al centro (con un halo de 2 px). El cuerpo
     // baja de verde azulado muy oscuro a uno apenas más claro.
-    return Container(
-      decoration: BoxDecoration(
-        // Flat: tarjeta destacada gris lisa, sin filete.
-        borderRadius: BorderRadius.circular(Panel.radius),
-        color: AppColors.isLight ? AppColors.scorifyCardFill : const Color(0xCC0E2233),
-      ),
-      clipBehavior: Clip.antiAlias,
+    // Sin tarjeta (como la web): sobre el fondo, sin caja gris.
+    return SizedBox(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -484,19 +489,56 @@ class HomeMatchCard extends StatelessWidget {
                   style: _t(11, w: FontWeight.w600, c: AppColors.scorifyTextMuted, ls: 0.3),
                 ),
                 const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(child: player(myId, myAvatarUrl, "Tú", myClub)),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: Text(
-                        "VS",
-                        style: _t(14, w: FontWeight.w600, c: AppColors.scorifyTextMuted),
+                if (anyFrame)
+                  // Con marco (como la web): el "VS" va encima al centro, sin
+                  // quitarle ancho a los nombres, inclinado y con el degradado
+                  // de la marca, con una línea fina que separa los dos lados.
+                  Stack(
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: player(myId, myAvatarUrl, (myName ?? "").trim().isEmpty ? "Tú" : myName!, myClub)),
+                          const SizedBox(width: 12),
+                          Expanded(child: player(opponentId, opponentAvatarUrl, opponentName, opponentClub, onTap: onOpponent)),
+                        ],
                       ),
-                    ),
-                    Expanded(child: player(opponentId, opponentAvatarUrl, opponentName, opponentClub, onTap: onOpponent)),
-                  ],
-                ),
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        top: 0,
+                        height: frameSize,
+                        child: IgnorePointer(
+                          child: Column(children: [
+                            Expanded(child: Container(width: 1, decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [_mint.withValues(alpha: 0), _mint.withValues(alpha: 0.4)])))),
+                            ShaderMask(
+                              blendMode: BlendMode.srcIn,
+                              shaderCallback: (r) => AppColors.primaryButton.createShader(r),
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(0, 6, 4, 6),
+                                child: Text("VS", style: TextStyle(fontFamily: "Montserrat", fontSize: 21, height: 1.0, fontStyle: FontStyle.italic, fontWeight: FontWeight.w800, color: Colors.white)),
+                              ),
+                            ),
+                            Expanded(child: Container(width: 1, decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [_mint.withValues(alpha: 0.4), _mint.withValues(alpha: 0)])))),
+                          ]),
+                        ),
+                      ),
+                    ],
+                  )
+                else
+                  Row(
+                    children: [
+                      Expanded(child: player(myId, myAvatarUrl, (myName ?? "").trim().isEmpty ? "Tú" : myName!, myClub)),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Text(
+                          "VS",
+                          style: _t(14, w: FontWeight.w600, c: AppColors.scorifyTextMuted),
+                        ),
+                      ),
+                      Expanded(child: player(opponentId, opponentAvatarUrl, opponentName, opponentClub, onTap: onOpponent)),
+                    ],
+                  ),
                 if (h2h != null) ...[
                   const SizedBox(height: 10),
                   Row(
@@ -516,43 +558,87 @@ class HomeMatchCard extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: 16),
-                // Datos en limpio: fecha y mesa lado a lado; el lugar en una línea.
+                // Sin caja (como la web): la mesa en grande y la hora y el
+                // lugar en chico debajo.
+                Center(child: Text("MESA", style: _t(10, w: FontWeight.w800, c: AppColors.scorifyTextMuted, ls: 2.4))),
+                Center(
+                  child: tableNumber != null
+                      // Con personalidad (como la web): grande, inclinado y con
+                      // el degradado de la marca.
+                      ? ShaderMask(
+                          blendMode: BlendMode.srcIn,
+                          shaderCallback: (r) => AppColors.primaryButton.createShader(r),
+                          child: Padding(
+                            padding: const EdgeInsets.only(right: 10),
+                            child: Text("$tableNumber",
+                                style: TextStyle(
+                                    fontFamily: "Montserrat",
+                                    fontSize: 76,
+                                    height: 1.0,
+                                    letterSpacing: -2,
+                                    fontStyle: FontStyle.italic,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white)),
+                          ),
+                        )
+                      : Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text("Por definir",
+                              style: TextStyle(fontFamily: AppTypography.display, fontSize: 24, fontWeight: FontWeight.w800, color: AppColors.scorifyTextMuted)),
+                        ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.schedule_rounded, size: 15, color: _mint),
+                    const SizedBox(width: 5),
+                    // Solo la hora: el lugar ya sale en el campeonato (como la web).
+                    Text(tableNumber != null ? "Ahora" : when.replaceAll("\n", " · "), style: _t(12.5, w: FontWeight.w700)),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                // Pie de la tarjeta (como la web): dos acciones de texto con un
+                // divisor, en vez de dos bloques que competían con el cartel.
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: BoxDecoration(color: AppColors.scorifySurface2, borderRadius: BorderRadius.circular(Panel.buttonRadius)),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(child: cell("FECHA", tableNumber != null ? "Ahora" : when.replaceAll("\n", " · "))),
-                          const SizedBox(width: 12),
-                          Expanded(child: cell("MESA", table)),
-                        ],
-                      ),
-                      if (hasPlace) ...[
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            Icon(Icons.place_outlined, size: 15, color: AppColors.scorifyTextMuted),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(place!.trim(),
-                                  maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(12.5, c: AppColors.scorifyTextMuted)),
+                  decoration: BoxDecoration(border: Border(top: BorderSide(color: AppColors.scorifyInk.withValues(alpha: 0.08)))),
+                  child: IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: InkWell(
+                            onTap: onOpponent,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 13),
+                              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                                Icon(Icons.person_outline_rounded, size: 17, color: onOpponent == null ? AppColors.scorifyTextMuted : _mint),
+                                const SizedBox(width: 6),
+                                Text("Ver rival", style: _t(13.5, w: FontWeight.w600, c: onOpponent == null ? AppColors.scorifyTextMuted : AppColors.scorifyText)),
+                              ]),
                             ),
-                          ],
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          child: Container(width: 1, color: AppColors.scorifyInk.withValues(alpha: 0.08)),
+                        ),
+                        Expanded(
+                          child: InkWell(
+                            onTap: onDetail,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 13),
+                              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                                Text("Ver detalle", style: _t(13.5, w: FontWeight.w600, c: _mint)),
+                                const SizedBox(width: 2),
+                                Icon(Icons.chevron_right_rounded, size: 19, color: _mint),
+                              ]),
+                            ),
+                          ),
                         ),
                       ],
-                    ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    panelButton("Ver rival", onOpponent),
-                    const SizedBox(width: 8),
-                    panelButton("Ver detalle", onDetail, primary: true),
-                  ],
                 ),
               ],
             ),

@@ -13,6 +13,8 @@ class PlayerNextMatch {
   final String? opponentId;
   final String? opponentName;
   final String? opponentAvatarUrl;
+  /// Marco de avatar que lleva puesto el rival (id).
+  final String? opponentAvatarFrame;
   final String? opponentClub;
   /// Lugar del campeonato (dirección).
   final String? address;
@@ -42,6 +44,7 @@ class PlayerNextMatch {
     this.opponentId,
     this.opponentName,
     this.opponentAvatarUrl,
+    this.opponentAvatarFrame,
     this.opponentClub,
     this.address,
     this.tableNumber,
@@ -68,6 +71,7 @@ class PlayerNextMatch {
       opponentId: json["opponent_id"] as String?,
       opponentName: json["opponent_name"] as String?,
       opponentAvatarUrl: json["opponent_avatar_url"] as String?,
+      opponentAvatarFrame: json["opponent_avatar_frame"] as String?,
       opponentClub: json["opponent_club"] as String?,
       address: json["address"] as String?,
       tableNumber: intOrNull(json["table_number"]),
