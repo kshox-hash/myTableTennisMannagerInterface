@@ -46,18 +46,19 @@ const _cordillera = AvatarFrame(
   holeW: 0.69,
   holeH: 0.69,
   holeY: 0.5,
-  faceScale: 1.15,
-  faceDy: -0.08,
+  // El cóndor va arriba, delante del aro: la cara queda un poco más abajo.
+  faceScale: 1.08,
+  faceDy: 0.04,
   glow: Color(0xFF05B8DB),
   sparks: [
     (0.50, 0.04, 0.2, 0.14, 3), // cumbre: el más grande
     (0.83, 0.29, 1.4, 0.06, 2), // joyas del aro
     (0.17, 0.29, 3.2, 0.07, 4),
-    (0.09, 0.50, 2.1, 0.10, 4), // zafiro rojo izquierdo
-    (0.586, 0.69, 0.9, 0.05, 1.5), // ojo del cóndor: chispa rápida
-    (0.91, 0.50, 2.6, 0.08, 3), // zafiro rojo derecho
+    (0.08, 0.50, 2.1, 0.10, 4), // paleta roja izquierda
+    (0.544, 0.145, 0.9, 0.05, 1.5), // ojo del cóndor: chispa rápida
+    (0.92, 0.50, 2.6, 0.08, 3), // paleta roja derecha
     (0.15, 0.67, 0.5, 0.045, 2),
-    (0.86, 0.39, 1.0, 0.11, 4),
+    (0.50, 0.78, 1.0, 0.08, 3), // diamante del cartel
   ],
 );
 

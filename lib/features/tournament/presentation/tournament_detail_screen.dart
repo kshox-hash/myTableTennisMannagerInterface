@@ -672,7 +672,7 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
                         _card([for (final c in mine) _mineRow(c, multiDay)]),
                       ],
                       const SizedBox(height: 22),
-                      WebSectionLabel("Categorías", icon: Icons.emoji_events_outlined, count: t.categories.length),
+                      WebSectionLabel("Categorías", icon: Icons.emoji_events_outlined, count: t.categories.length, strong: true),
                       const SizedBox(height: 8),
                       if (!t.isCancelled &&
                           t.categories.any((c) =>
@@ -755,31 +755,25 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
                             return Container(
                               decoration: BoxDecoration(border: Border.symmetric(horizontal: BorderSide(color: AppColors.scorifyHairline))),
                               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                                // Encabezado del grupo: franja con fondo suave, la etiqueta
-                                // "CATEGORÍA" y el nombre; abajo van sus ramas (Damas,
-                                // Varones, Mixto) como filas con sangría.
+                                // Encabezado del grupo (como la web): el nombre en mayúsculas
+                                // y el precio a la derecha; abajo sus ramas (Damas, Varones, Mixto).
                                 Container(
-                                  // Celeste suave (no gris: se confundía con los campos de texto).
-                                  color: AppColors.scorifyMint.withValues(alpha: 0.09),
-                                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                    Text("CATEGORÍA",
-                                        style: TextStyle(fontFamily: AppTypography.body, fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: AppColors.scorifyTextFaint)),
-                                    const SizedBox(height: 3),
-                                    Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                                      Expanded(
-                                        child: Text(g.key,
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(fontFamily: AppTypography.display, fontSize: 17.5, fontWeight: FontWeight.w800, height: 1.2, color: AppColors.scorifyInk)),
-                                      ),
-                                      // Precio a la derecha, como dato del grupo.
-                                      if (prices.length == 1) ...[
-                                        const SizedBox(width: 10),
-                                        Text(prices.first > 0 ? _price(prices.first) : "Gratis",
-                                            style: TextStyle(fontFamily: AppTypography.body, fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.scorifyTextMuted)),
-                                      ],
-                                    ]),
+                                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+                                  decoration: BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.scorifyHairline))),
+                                  child: Row(children: [
+                                    Expanded(
+                                      child: Text(g.key.toUpperCase(),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(fontFamily: AppTypography.display, fontSize: 15, fontWeight: FontWeight.w800, letterSpacing: 0.4, height: 1.2, color: AppColors.scorifyInk)),
+                                    ),
+                                    if (prices.length == 1) ...[
+                                      const SizedBox(width: 10),
+                                      Icon(Icons.confirmation_number_outlined, size: 14, color: AppColors.scorifyTextMuted),
+                                      const SizedBox(width: 4),
+                                      Text(prices.first > 0 ? _price(prices.first) : "Gratis",
+                                          style: TextStyle(fontFamily: AppTypography.body, fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.scorifyTextMuted)),
+                                    ],
                                   ]),
                                 ),
                                 for (var i = 0; i < g.value.length; i++) ...[

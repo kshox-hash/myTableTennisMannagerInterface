@@ -5,19 +5,18 @@ import "package:myttmi/core/ui/user_avatar.dart";
 import "package:myttmi/features/profile/models/profile_model.dart";
 import "package:myttmi/features/shell/app_shell.dart";
 
-/// Opción del menú lateral.
+/// Opción del menú lateral (solo texto, como la web).
 class DrawerItem {
-  final IconData icon;
   final String label;
   final VoidCallback onTap;
   final bool selected;
-  DrawerItem(this.icon, this.label, this.onTap, {this.selected = false});
+  DrawerItem(this.label, this.onTap, {this.selected = false});
 }
 
 /// Menú lateral (☰) igual al de la web del jugador en el celular: logo y
-/// cerrar arriba, la tarjeta de tu cuenta, las secciones (la actual en
-/// píldora con el degradado), los accesos extra bajo una línea y "Cerrar
-/// sesión" en rojo abajo.
+/// cerrar arriba, tu cuenta en una tarjeta, las secciones y herramientas
+/// como filas de solo texto (la actual de borde a borde, en celeste suave
+/// con una rayita a la izquierda) y "Cerrar sesión" en rojo abajo.
 class AppDrawer extends StatelessWidget {
   final List<DrawerItem> main;
   final List<DrawerItem> more;
@@ -37,44 +36,38 @@ class AppDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Fila de lista de borde a borde (sin tarjeta). La sección actual va con
-    // la fila entera en celeste suave y una rayita celeste a la izquierda.
-    Widget tile(DrawerItem it, {Color? color}) => Material(
+    void go(VoidCallback f) {
+      Navigator.pop(context);
+      f();
+    }
+
+    Widget tile(String text, VoidCallback onTap, {bool selected = false, Color? color}) => Material(
           color: Colors.transparent,
           child: InkWell(
-            onTap: () {
-              Navigator.pop(context);
-              it.onTap();
-            },
+            onTap: () => go(onTap),
             child: Ink(
               decoration: BoxDecoration(
-                color: it.selected ? AppColors.scorifyMint.withValues(alpha: 0.10) : null,
-                border: Border(left: BorderSide(color: it.selected ? AppColors.scorifyMint : Colors.transparent, width: 3)),
+                color: selected ? AppColors.scorifyMint.withValues(alpha: 0.10) : null,
+                border: Border(left: BorderSide(color: selected ? AppColors.scorifyMint : Colors.transparent, width: 4)),
               ),
-              padding: const EdgeInsets.fromLTRB(25, 15, 20, 15),
-              child: Row(
-                children: [
-                  Icon(it.icon, size: 21, color: color ?? (it.selected ? AppColors.scorifyMint : AppColors.scorifyTextMuted)),
-                  const SizedBox(width: 16),
-                  Text(
-                    it.label,
-                    style: TextStyle(
-                      fontFamily: AppTypography.body,
-                      fontSize: 15,
-                      fontWeight: it.selected ? FontWeight.w700 : FontWeight.w500,
-                      color: color ?? (it.selected ? AppColors.scorifyMint : AppColors.scorifyText),
-                    ),
-                  ),
-                ],
+              padding: const EdgeInsets.fromLTRB(24, 14, 20, 14),
+              child: Text(
+                text,
+                style: TextStyle(
+                  fontFamily: AppTypography.body,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: color ?? (selected ? AppColors.scorifyMint : AppColors.scorifyText),
+                ),
               ),
             ),
           ),
         );
-    // Título chico de cada grupo (en vez de una línea suelta).
+    // Título chico de cada grupo.
     Widget label(String t) => Padding(
-          padding: const EdgeInsets.fromLTRB(30, 18, 16, 6),
+          padding: const EdgeInsets.fromLTRB(28, 18, 16, 6),
           child: Text(t,
-              style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: AppColors.scorifyTextFaint)),
+              style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.6, color: AppColors.scorifyTextMuted)),
         );
     return Drawer(
       backgroundColor: AppColors.scorifyNavbar,
@@ -85,7 +78,7 @@ class AppDrawer extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 14, 6),
+              padding: const EdgeInsets.fromLTRB(20, 14, 14, 10),
               child: Row(children: [
                 Image.asset("assets/images/logo-mark.png", height: 26, filterQuality: FilterQuality.medium),
                 const SizedBox(width: 8),
@@ -103,70 +96,61 @@ class AppDrawer extends StatelessWidget {
                 ),
               ]),
             ),
+            // Tu cuenta arriba (lleva al perfil).
+            ValueListenableBuilder<UserProfile?>(
+              valueListenable: CurrentUser.me,
+              builder: (context, me, _) => Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+                child: Material(
+                  color: AppColors.scorifyCardFill,
+                  borderRadius: BorderRadius.circular(14),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: onAccount == null ? null : () => go(onAccount!),
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppColors.scorifyHairline),
+                      ),
+                      child: Row(children: [
+                        UserAvatar(userId: me?.idUser, url: me?.avatarUrl, size: 40),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(me?.displayName ?? "Mi cuenta",
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontFamily: AppTypography.body, fontSize: 14.5, fontWeight: FontWeight.w800, color: AppColors.scorifyText)),
+                            const SizedBox(height: 2),
+                            Text("Jugador · Ver perfil",
+                                style: TextStyle(fontFamily: AppTypography.body, fontSize: 12.5, color: AppColors.scorifyTextMuted)),
+                          ]),
+                        ),
+                        Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.scorifyTextMuted),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+            ),
             label("SECCIONES"),
-            for (final it in main) tile(it),
+            for (final it in main) tile(it.label, it.onTap, selected: it.selected),
             if (more.isNotEmpty) ...[
-              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Divider(height: 1, color: AppColors.scorifyHairline),
+              ),
               label("HERRAMIENTAS"),
-              for (final it in more) tile(it),
+              for (final it in more) tile(it.label, it.onTap, selected: it.selected),
             ],
             const Spacer(),
-            for (final it in bottom) tile(it),
-            const SizedBox(height: 6),
+            for (final it in bottom) tile(it.label, it.onTap, selected: it.selected),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Divider(height: 1, color: AppColors.scorifyHairline),
             ),
-            // Pie: tu cuenta (lleva al perfil) y, a la derecha, cerrar sesión.
-            ValueListenableBuilder<UserProfile?>(
-              valueListenable: CurrentUser.me,
-              builder: (context, me, _) => Padding(
-                padding: const EdgeInsets.fromLTRB(8, 8, 10, 8),
-                child: Row(children: [
-                  Expanded(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: onAccount == null
-                          ? null
-                          : () {
-                              Navigator.pop(context);
-                              onAccount!();
-                            },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                        child: Row(children: [
-                          UserAvatar(userId: me?.idUser, url: me?.avatarUrl, size: 38),
-                          const SizedBox(width: 11),
-                          Expanded(
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(me?.displayName ?? "Mi cuenta",
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.scorifyText)),
-                              if (me != null) ...[
-                                const SizedBox(height: 2),
-                                Text(me.email,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(fontFamily: AppTypography.body, fontSize: 12, color: AppColors.scorifyTextMuted)),
-                              ],
-                            ]),
-                          ),
-                        ]),
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      onLogout();
-                    },
-                    tooltip: "Cerrar sesión",
-                    icon: Icon(Icons.logout_rounded, size: 21, color: AppColors.scorifyNegative),
-                  ),
-                ]),
-              ),
-            ),
+            tile("Cerrar sesión", onLogout, color: AppColors.scorifyNegative),
             const SizedBox(height: 8),
           ],
         ),

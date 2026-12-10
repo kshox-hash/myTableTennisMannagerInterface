@@ -601,12 +601,12 @@ class _ClubSectionState extends State<_ClubSection> {
             )
           else if (widget.currentClub != null) ...[
             // El nombre del club ya va bajo tu nombre (como la web): aquí solo
-            // el sello si te aceptó un club con administrador.
+            // el sello si tu club tiene administrador (club verificado).
             if (widget.verified) ...[
               Row(children: [
                 const VerifiedBadge(size: 17),
                 const SizedBox(width: 6),
-                Text("Aceptado por tu club", style: AppTypography.bodyMuted),
+                Text("Club verificado", style: AppTypography.bodyMuted),
               ]),
               const SizedBox(height: 12),
             ],
@@ -918,9 +918,7 @@ class _ProfileHero extends StatelessWidget {
               size: 200,
               avatar: (s) => UserAvatar(userId: p.idUser, url: p.avatarUrl, size: s),
             ),
-            const SizedBox(height: 4),
-            PanelChip(label: "Jugador", icon: Icons.sports_tennis_rounded, color: AppColors.scorifyMint),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Text(p.displayName,
                 textAlign: TextAlign.center,
                 style: TextStyle(fontFamily: AppTypography.display, fontSize: 23, height: 1.15, fontWeight: FontWeight.w800, color: AppColors.scorifyText)),
@@ -930,6 +928,7 @@ class _ProfileHero extends StatelessWidget {
                 Icon(Icons.shield_outlined, size: 15, color: AppColors.scorifyTextMuted),
                 const SizedBox(width: 6),
                 Flexible(child: Text(p.club!.trim(), style: AppTypography.bodyMuted.copyWith(fontSize: 14))),
+                if (p.clubVerified) ...[const SizedBox(width: 6), const VerifiedBadge(size: 15)],
               ]),
             ],
           ])
@@ -943,9 +942,7 @@ class _ProfileHero extends StatelessWidget {
           const SizedBox(width: 16),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const SizedBox(height: 6),
-              PanelChip(label: "Jugador", icon: Icons.sports_tennis_rounded, color: AppColors.scorifyMint),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               Text(p.displayName,
                   style: TextStyle(fontFamily: AppTypography.display, fontSize: 23, height: 1.15, fontWeight: FontWeight.w800, color: AppColors.scorifyText)),
               if ((p.club ?? "").trim().isNotEmpty) ...[
@@ -953,7 +950,8 @@ class _ProfileHero extends StatelessWidget {
                 Row(children: [
                   Icon(Icons.shield_outlined, size: 15, color: AppColors.scorifyTextMuted),
                   const SizedBox(width: 6),
-                  Expanded(child: Text(p.club!.trim(), style: AppTypography.bodyMuted.copyWith(fontSize: 14))),
+                  Flexible(child: Text(p.club!.trim(), style: AppTypography.bodyMuted.copyWith(fontSize: 14))),
+                  if (p.clubVerified) ...[const SizedBox(width: 6), const VerifiedBadge(size: 15)],
                 ]),
               ],
             ]),

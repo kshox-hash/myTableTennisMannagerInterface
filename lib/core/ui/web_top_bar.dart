@@ -5,8 +5,8 @@ import "package:myttmi/core/constants/app_typography.dart";
 import "package:myttmi/features/notifications/notification_popups.dart";
 
 /// Barra de arriba: ☰ a la izquierda, el logo con "MYTTM" al centro y, a la
-/// derecha, la campana de notificaciones con su punto rojo (el cambio de
-/// modo claro/oscuro está en el menú ☰). Va fija sobre todas las pantallas de la app (pestañas y las que
+/// derecha, el modo claro/oscuro (sol/luna) y la campana de notificaciones
+/// con su punto rojo. Va fija sobre todas las pantallas de la app (pestañas y las que
 /// se abren desde ellas).
 class WebTopBar extends StatelessWidget {
   final VoidCallback? onMenu;
@@ -29,6 +29,8 @@ class WebTopBar extends StatelessWidget {
             children: [
               const SizedBox(width: 8),
               _BarIcon(icon: Icons.menu_rounded, label: "Menú", onTap: onMenu),
+              // Mismo ancho que el ícono de tema de la derecha: el logo queda al medio.
+              const SizedBox(width: 44),
               Expanded(
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -52,6 +54,11 @@ class WebTopBar extends StatelessWidget {
                     ),
                   ],
                 ),
+              ),
+              _BarIcon(
+                icon: light ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
+                label: light ? "Modo oscuro" : "Modo claro",
+                onTap: () => AppColors.setLight(!light),
               ),
               // Campana con un punto rojo si hay notificaciones sin leer.
               ValueListenableBuilder<int>(

@@ -43,10 +43,14 @@ class HomeSectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 24, 2, 10), // 24 entre secciones
-      child: WebSectionLabel(title, icon: icon, action: action, onAction: onAction),
-    );
+    // Línea arriba (separa de la sección anterior) y título fuerte, como la web.
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const HomeSectionDivider(),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(2, 0, 2, 10),
+        child: WebSectionLabel(title, icon: icon, action: action, onAction: onAction, strong: true),
+      ),
+    ]);
   }
 }
 

@@ -774,7 +774,7 @@ class _HomeScreenState extends State<HomeScreen>
                             if (mounted) _load(silent: true);
                           },
                         ),
-                        const SizedBox(height: 12),
+                        const HomeSectionDivider(),
                       ],
                       if (_loadFailed && _dashboard == null) ...[
                         ErrorStateView(
@@ -794,7 +794,7 @@ class _HomeScreenState extends State<HomeScreen>
                             },
                           )
                       else ...[
-                        WebSectionLabel("Próximos partidos", icon: Icons.sports_tennis_rounded, action: "Mis partidos", onAction: () {
+                        WebSectionLabel("Próximos partidos", icon: Icons.sports_tennis_rounded, action: "Mis partidos", strong: true, onAction: () {
                           MyGameHub.segment.value = 1;
                           AppShellScope.of(context)?.switchTab(2, link: true);
                         }),
@@ -844,7 +844,7 @@ class _HomeScreenState extends State<HomeScreen>
                         }),
                       // Estos bloques van SIEMPRE (igual que la web): sin datos queda su
                       // recuadro vacío.
-                      const SizedBox(height: 16),
+                      const HomeSectionDivider(),
                           HomeOpenRows(
                             title: "Mis inscripciones",
                             emptyIcon: Icons.emoji_events_outlined,
@@ -854,7 +854,7 @@ class _HomeScreenState extends State<HomeScreen>
                             items: _myRows(),
                             onAll: () => AppShellScope.of(context)?.switchTab(1, link: true),
                           ),
-                      const SizedBox(height: 16),
+                      const HomeSectionDivider(),
                           ValueListenableBuilder<List<FavoriteMatch>>(
                             valueListenable: FavoriteMatches.items,
                             builder: (context, favs, _) => Column(
@@ -865,6 +865,7 @@ class _HomeScreenState extends State<HomeScreen>
                             if (favs.isNotEmpty) ...[
                               WebSectionLabel(
                                 "Partidos guardados",
+                                strong: true,
                                 icon: Icons.favorite_rounded,
                                 count: favs.length,
                                 action: "Ver todos",
@@ -872,7 +873,7 @@ class _HomeScreenState extends State<HomeScreen>
                               ),
                               const SizedBox(height: 10),
                               SavedMatchesLive(favs: favs),
-                              const SizedBox(height: 6),
+                              const HomeSectionDivider(),
                             ],
                             HomeOpenRows(
                               title: "Siguiendo",

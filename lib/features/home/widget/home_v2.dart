@@ -2064,9 +2064,16 @@ class HomeOpenRows extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Título como el de la web: rayita, ícono, texto gris y "Ver todos".
-        WebSectionLabel(title, icon: emptyIcon, count: total, action: actionLabel, onAction: onAll),
+        // Título como el de la web: celeste en negrita y "Ver todos" en gris.
+        WebSectionLabel(title, icon: emptyIcon, count: total, action: actionLabel, onAction: onAll, strong: true),
         const SizedBox(height: 10),
+        // Vacío: solo la frase en gris (como la web), sin recuadro.
+        if (items.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: Text(emptyText, style: _t(13.5, c: AppColors.scorifyTextMuted).copyWith(height: 1.5)),
+          )
+        else
         // Filas de borde a borde (estilo lista), con líneas finas entre ellas.
         EdgeToEdge(
           child: DecoratedBox(

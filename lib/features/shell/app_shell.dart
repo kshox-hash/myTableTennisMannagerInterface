@@ -331,26 +331,20 @@ class _AppShellState extends State<AppShell>
       drawer: AppDrawer(
         onAccount: _openProfile,
         main: [
-          DrawerItem(Icons.home_outlined, "Inicio", () => _switchTab(0), selected: _index == 0),
-          DrawerItem(Icons.emoji_events_outlined, "Campeonatos", () => _switchTab(3), selected: _index == 3),
-          DrawerItem(Icons.trending_up_rounded, "Mi juego", () => _switchTab(2), selected: _index == 2),
+          DrawerItem("Inicio", () => _switchTab(0), selected: _index == 0),
+          DrawerItem("Campeonatos", () => _switchTab(3), selected: _index == 3),
+          DrawerItem("Mi juego", () => _switchTab(2), selected: _index == 2),
+          DrawerItem("Mi perfil", _openProfile),
         ],
+        // El modo claro / oscuro quedó como ícono al lado de la campana.
         more: [
-          // Modo claro / oscuro (la campana de notificaciones quedó arriba a la derecha).
-          DrawerItem(
-            AppColors.isLight ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
-            AppColors.isLight ? "Modo oscuro" : "Modo claro",
-            () => AppColors.setLight(!AppColors.isLight),
-          ),
-          // Arbitrar a mano: escanear el QR que muestra el organizador.
-          // Pantalla de búsqueda por nombre (antes: ventanita con el correo exacto).
-          DrawerItem(Icons.search_rounded, "Buscar jugador",
+          DrawerItem("Buscar jugador",
               () => _tabNav.currentState?.push(CyberPageRoute(builder: (_) => const PlayerSearchScreen()))),
-          DrawerItem(Icons.qr_code_scanner_rounded, "Arbitrar con QR",
+          DrawerItem("Arbitrar con QR",
               () => _tabNav.currentState?.push(CyberPageRoute(builder: (_) => const RefereeScanScreen()))),
         ],
-        // Ajustes abajo, junto a "Cerrar sesión".
-        bottom: [DrawerItem(Icons.settings_outlined, "Ajustes", _openSettings)],
+        // Ajustes abajo, encima de "Cerrar sesión".
+        bottom: [DrawerItem("Ajustes", _openSettings)],
         onLogout: _logout,
       ),
       bottomNavigationBar: EFBottomNav(

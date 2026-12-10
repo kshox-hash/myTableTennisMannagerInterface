@@ -132,6 +132,8 @@ class PublicPlayerProfile {
   final String? gender;
   final String? avatarUrl;
   final String? avatarFrame;
+  /// Su club tiene administrador (sello azul al lado del club).
+  final bool clubVerified;
   final PlayerStats stats;
   final int tournamentsCount;
 
@@ -142,6 +144,7 @@ class PublicPlayerProfile {
     this.gender,
     this.avatarUrl,
     this.avatarFrame,
+    this.clubVerified = false,
     required this.stats,
     this.tournamentsCount = 0,
   });
@@ -159,6 +162,7 @@ class PublicPlayerProfile {
       gender: json["gender"] as String?,
       avatarUrl: json["avatar_url"] as String?,
       avatarFrame: json["avatar_frame"] as String?,
+      clubVerified: json["club_verified"] == true,
       stats: PlayerStats.fromJson(json["stats"] as Map<String, dynamic>?),
       tournamentsCount: int.tryParse("${json["tournaments_count"] ?? 0}") ?? 0,
     );

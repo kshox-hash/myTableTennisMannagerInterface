@@ -1,4 +1,5 @@
 import 'package:myttmi/core/ui/section_card.dart';
+import "package:myttmi/core/ui/verified_badge.dart";
 import "package:myttmi/core/api/api_http.dart";
 import "package:myttmi/core/clubs/club_crests.dart";
 import "package:myttmi/core/ui/stagger_in.dart";
@@ -134,12 +135,17 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
                                   style: AppTypography.h1.copyWith(fontSize: 24, fontWeight: FontWeight.w800, height: 1.15)),
                               if (p.club != null) ...[
                                 const SizedBox(height: 6),
-                                ClubLine(
-                                  idUser: p.idUser,
-                                  club: p.club,
-                                  crestSize: 16,
-                                  style: AppTypography.bodyMuted.copyWith(fontSize: 13.5),
-                                ),
+                                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                                  Flexible(
+                                    child: ClubLine(
+                                      idUser: p.idUser,
+                                      club: p.club,
+                                      crestSize: 16,
+                                      style: AppTypography.bodyMuted.copyWith(fontSize: 13.5),
+                                    ),
+                                  ),
+                                  if (p.clubVerified) ...[const SizedBox(width: 6), const VerifiedBadge(size: 15)],
+                                ]),
                               ],
                             ]),
                           ),
