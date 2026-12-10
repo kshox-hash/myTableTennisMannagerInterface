@@ -1,4 +1,5 @@
 import 'package:myttmi/core/ui/section_card.dart';
+import "package:myttmi/core/api/api_http.dart";
 import "package:myttmi/core/clubs/club_crests.dart";
 import "package:myttmi/core/ui/stagger_in.dart";
 import "package:myttmi/core/storage/session_storage.dart";
@@ -46,9 +47,17 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
   @override
   void initState() {
     super.initState();
-    _profileFuture = _profileApi.getPublicProfile(widget.userId);
-    _historyFuture = _playerApi.getPlayerMatchHistory(widget.userId, limit: _historyLimit);
-    _achievementsFuture = _playerApi.getPlayerAchievements(widget.userId);
+    // Al volver a un perfil ya visto se muestra al tiro lo guardado y se
+    // revisa por detrás; solo se redibuja si algo cambió.
+    _profileFuture = InstantLoad.run(() => _profileApi.getPublicProfile(widget.userId), (d) {
+      if (mounted) setState(() => _profileFuture = Future.value(d));
+    });
+    _historyFuture = InstantLoad.run(() => _playerApi.getPlayerMatchHistory(widget.userId, limit: _historyLimit), (d) {
+      if (mounted) setState(() => _historyFuture = Future.value(d));
+    });
+    _achievementsFuture = InstantLoad.run(() => _playerApi.getPlayerAchievements(widget.userId), (d) {
+      if (mounted) setState(() => _achievementsFuture = Future.value(d));
+    });
     SessionStorage().getUserId().then((id) {
       if (mounted) setState(() => _myId = id);
     });

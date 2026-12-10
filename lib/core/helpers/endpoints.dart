@@ -41,6 +41,8 @@ class Endpoints {
 
   static String matchDetail(String matchType, String matchId) =>
       "$base/player/match/$matchType/$matchId";
+  // Varios partidos en una sola consulta (?ids=group:<id>,bracket:<id>).
+  static String get matchDetails => "$base/player/matches";
 
   // Mesas en vivo + próximos partidos de la cola de despacho — versión
   // read-only para jugadores del mismo tablero que ve el admin.
@@ -66,6 +68,7 @@ class Endpoints {
   static const myStats = "$base/users/me/stats";
 
   static const lookupPlayerByEmail = "$base/users/lookup";
+  static const findPlayers = "$base/users/find";
   static String userProfile(String userId) => "$base/users/$userId/profile";
 
   // CLUBES — selector al registrarse / desde Perfil, pide unirse con una

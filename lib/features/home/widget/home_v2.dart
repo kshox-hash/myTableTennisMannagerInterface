@@ -1,3 +1,4 @@
+import "package:myttmi/core/ui/edge_to_edge.dart";
 import "package:myttmi/core/ui/motion.dart";
 import "package:flutter/services.dart";
 import "dart:async";
@@ -1980,22 +1981,30 @@ class HomeOpenRows extends StatelessWidget {
         // Título como el de la web: rayita, ícono, texto gris y "Ver todos".
         WebSectionLabel(title, icon: emptyIcon, count: total, action: actionLabel, onAction: onAll),
         const SizedBox(height: 10),
+        // Filas de borde a borde (estilo lista), con líneas finas entre ellas.
+        EdgeToEdge(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border.symmetric(horizontal: BorderSide(color: AppColors.scorifyHairline)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
         if (items.isEmpty)
-          // Vacío como la web: una línea liviana con borde fino, sin ícono.
-          Container(
+          Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-            decoration: BoxDecoration(color: AppColors.scorifyCardFill, border: Border.all(color: AppColors.scorifyCardBorder), borderRadius: BorderRadius.circular(Panel.radius)),
             child: Text(emptyText, style: _t(14.5, c: AppColors.scorifyTextMuted)),
           ),
-        for (final it in items) ...[
-          Material(
-            color: AppColors.scorifyCardFill,
-            shape: RoundedRectangleBorder(side: BorderSide(color: AppColors.scorifyCardBorder), borderRadius: BorderRadius.circular(Panel.radius)),
-            clipBehavior: Clip.antiAlias,
+        for (var i = 0; i < items.length; i++) ...[
+          if (i > 0) Divider(height: 1, thickness: 1, indent: 16, endIndent: 16, color: AppColors.scorifyHairline),
+          Builder(builder: (context) {
+          final it = items[i];
+          return Material(
+            color: Colors.transparent,
             child: InkWell(
               onTap: it.onTap,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+                padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
                 child: Row(
                   children: [
                     if (it.icon != null) ...[
@@ -2053,9 +2062,13 @@ class HomeOpenRows extends StatelessWidget {
                 ),
               ),
             ),
-          ),
-          const SizedBox(height: 6),
+          );
+          }),
         ],
+              ],
+            ),
+          ),
+        ),
       ],
     );
   }

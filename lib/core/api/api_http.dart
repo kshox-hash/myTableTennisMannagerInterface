@@ -34,16 +34,42 @@ class _CountingClient extends http.BaseClient {
         return http.StreamedResponse(Stream.value(hit), 200, request: request, headers: const {"content-type": "application/json; charset=utf-8"});
       }
     }
-    ApiActivity._started();
+    // "¿Cambió algo?": si ya tenemos esta respuesta, se manda su huella
+    // (ETag) y el servidor contesta 304 sin datos cuando no cambió — no se
+    // vuelven a bajar los 240 KB de 40 grupos cada 4 s.
+    final isGet = request.method == "GET";
+    final key = isGet ? _EtagStore.key(request) : null;
+    final known = key != null ? _EtagStore.get(key) : null;
+    // Pantalla recién abierta ([InstantLoad]): lo último que se vio, sin red.
+    if (known != null && InstantLoad._reading && DateTime.now().difference(known.at) < InstantLoad.maxAge) {
+      InstantLoad._hits++;
+      return http.StreamedResponse(Stream.value(known.bytes), 200,
+          request: request, headers: known.headers, contentLength: known.bytes.length);
+    }
+    if (known != null) request.headers["If-None-Match"] = known.etag;
+    // Las actualizaciones de fondo no cuentan como "cargando": si contaran,
+    // el esqueleto taparía la pantalla que ya se mostró con lo último visto.
+    final background = Zone.current[#apiBackground] == true;
+    if (!background) ApiActivity._started();
     try {
       final res = await _inner.send(request).timeout(_timeout);
-      if (!cacheable || res.statusCode != 200) return res;
+      if (res.statusCode == 304 && known != null) {
+        await res.stream.drain<void>();
+        _EtagStore.put(key!, known.etag, known.bytes, known.headers);
+        ApiFreshness._unchanged++;
+        return http.StreamedResponse(Stream.value(known.bytes), 200,
+            request: request, headers: known.headers, contentLength: known.bytes.length);
+      }
+      if (!isGet || res.statusCode != 200) return res;
       final bytes = await res.stream.toBytes();
-      ResponseCache._put(request, bytes);
+      ApiFreshness._changed++;
+      final etag = res.headers["etag"];
+      if (key != null && etag != null) _EtagStore.put(key, etag, bytes, res.headers);
+      if (cacheable) ResponseCache._put(request, bytes);
       return http.StreamedResponse(Stream.value(bytes), res.statusCode,
           request: request, headers: res.headers, reasonPhrase: res.reasonPhrase, contentLength: bytes.length);
     } finally {
-      ApiActivity._finished();
+      if (!background) ApiActivity._finished();
     }
   }
 
@@ -111,6 +137,81 @@ class ResponseCache {
       p.setString(_key(r), utf8.decode(bytes));
     } catch (_) {}
   }
+}
+
+/// Últimas respuestas GET con su ETag, en memoria (no en el teléfono). La
+/// clave incluye el token, como [ResponseCache]. Tope de tamaño para no
+/// crecer sin fin: se descarta la más antigua.
+class _EtagStore {
+  _EtagStore._();
+  static const _maxBytes = 8 * 1024 * 1024;
+  static final _map = <String, ({String etag, List<int> bytes, Map<String, String> headers, DateTime at})>{};
+  static int _total = 0;
+
+  static String key(http.BaseRequest r) => "${ResponseCache._fnv(r.headers["Authorization"] ?? "")}:${r.url}";
+
+  static ({String etag, List<int> bytes, Map<String, String> headers, DateTime at})? get(String k) {
+    final v = _map.remove(k);
+    if (v != null) _map[k] = v; // queda como la más reciente
+    return v;
+  }
+
+  static void put(String k, String etag, List<int> bytes, Map<String, String> headers) {
+    final old = _map.remove(k);
+    if (old != null) _total -= old.bytes.length;
+    if (bytes.length > _maxBytes ~/ 4) return;
+    _map[k] = (etag: etag, bytes: bytes, headers: headers, at: DateTime.now());
+    _total += bytes.length;
+    while (_total > _maxBytes && _map.isNotEmpty) {
+      final first = _map.keys.first;
+      _total -= _map.remove(first)!.bytes.length;
+    }
+  }
+}
+
+/// Abrir una pantalla al instante: primero con lo último que se vio de ella
+/// (en memoria, sin esperar a Render, ~0,25 s por viaje desde Chile) y en
+/// seguida se pregunta al servidor; si algo cambió, [run] entrega lo nuevo
+/// por `onFresh` para redibujar. Si nunca se vio, va al servidor como siempre.
+class InstantLoad {
+  InstantLoad._();
+  static const maxAge = Duration(minutes: 10);
+  static int _hits = 0;
+  static bool get _reading => Zone.current[#instantLoadRead] == true;
+
+  /// Pedido de fondo: no hace esperar el esqueleto de la pantalla.
+  static Future<T> background<T>(Future<T> Function() fetch) => runZoned(fetch, zoneValues: {#apiBackground: true});
+
+  static Future<T> run<T>(Future<T> Function() fetch, void Function(T fresh) onFresh) async {
+    final before = _hits;
+    final first = await runZoned(fetch, zoneValues: {#instantLoadRead: true});
+    if (_hits > before) {
+      unawaited(runZoned(() async {
+        try {
+          final mark = ApiFreshness.mark;
+          final fresh = await fetch();
+          if (ApiFreshness.changedSince(mark)) onFresh(fresh);
+        } catch (_) {}
+      }, zoneValues: {#apiBackground: true}));
+    }
+    return first;
+  }
+}
+
+/// Cuenta respuestas nuevas vs. "no cambió" (304). Una pantalla que se
+/// refresca sola mira [changedSince] para no redibujar si nada cambió.
+class ApiFreshness {
+  ApiFreshness._();
+  static int _changed = 0;
+  static int _unchanged = 0;
+
+  /// Marca para comparar después con [changedSince].
+  static int get mark => _changed;
+
+  /// ¿Llegó alguna respuesta con datos nuevos desde [mark]?
+  static bool changedSince(int mark) => _changed != mark;
+
+  static int get unchangedCount => _unchanged;
 }
 
 class ApiActivity {

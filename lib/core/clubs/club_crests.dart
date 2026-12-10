@@ -1,6 +1,7 @@
 import "dart:convert";
 import "dart:typed_data";
 
+import "package:cached_network_image/cached_network_image.dart";
 import "package:flutter/material.dart";
 import "package:http/http.dart" as http;
 import "package:myttmi/core/constants/app_config.dart";
@@ -78,14 +79,17 @@ class ClubCrest extends StatelessWidget {
                   gaplessPlayback: true,
                   errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                 )
-              : Image.network(
-                  url,
+              // Guardado en el teléfono: no se vuelve a descargar al reabrir la app.
+              : CachedNetworkImage(
+                  imageUrl: url,
                   width: size,
                   height: size,
-                  cacheHeight: (size * 3).round(),
+                  memCacheHeight: (size * 3).round(),
                   fit: BoxFit.contain,
                   filterQuality: FilterQuality.medium,
-                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                  fadeInDuration: Duration.zero,
+                  fadeOutDuration: Duration.zero,
+                  errorWidget: (_, __, ___) => const SizedBox.shrink(),
                 ),
         );
       },

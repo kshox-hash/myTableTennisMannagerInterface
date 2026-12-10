@@ -83,11 +83,15 @@ class ScrollingHeaderPage extends StatelessWidget {
   final List<Widget> header;
   final Widget body;
   final CrossAxisAlignment crossAxisAlignment;
+  /// Margen a los lados, puesto ADENTRO del scroll: así el scroll ocupa todo
+  /// el ancho y los bloques de borde a borde (EdgeToEdge) no quedan cortados.
+  final double sidePadding;
   const ScrollingHeaderPage({
     super.key,
     required this.header,
     required this.body,
     this.crossAxisAlignment = CrossAxisAlignment.start,
+    this.sidePadding = 0,
   });
 
   @override
@@ -95,7 +99,10 @@ class ScrollingHeaderPage extends StatelessWidget {
     return NestedScrollView(
       headerSliverBuilder: (context, _) => [
         SliverToBoxAdapter(
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: crossAxisAlignment, children: header),
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: sidePadding),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: crossAxisAlignment, children: header),
+          ),
         ),
       ],
       // Las listas de adentro solo heredan el scroll del NestedScrollView en
@@ -104,7 +111,7 @@ class ScrollingHeaderPage extends StatelessWidget {
         builder: (context) => PrimaryScrollController(
           controller: PrimaryScrollController.of(context),
           automaticallyInheritForPlatforms: TargetPlatform.values.toSet(),
-          child: body,
+          child: Padding(padding: EdgeInsets.symmetric(horizontal: sidePadding), child: body),
         ),
       ),
     );

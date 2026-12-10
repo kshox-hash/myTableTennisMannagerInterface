@@ -1,9 +1,9 @@
+import "package:myttmi/core/ui/flat_tabs.dart";
 import "dart:math" as math;
 
 import "package:flutter/material.dart";
 import "package:flutter/services.dart";
 import "package:myttmi/core/constants/app_colors.dart";
-import "package:myttmi/core/constants/app_typography.dart";
 
 /// Efectos chicos que COMUNICAN algo (un punto nuevo, algo en vivo, un
 /// logro). Cortos (≤ 300 ms salvo el confeti) y nunca atados al scroll.
@@ -280,61 +280,9 @@ class SlidingSegmented extends StatelessWidget {
   final double height;
   const SlidingSegmented({super.key, required this.labels, required this.selected, required this.onTap, this.height = 38});
 
+  // Ahora pestañas planas (texto + raya celeste), como las listas sin tarjetas.
   @override
-  Widget build(BuildContext context) {
-    final n = labels.length;
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: AppColors.isLight ? AppColors.scorifySurface3 : AppColors.scorifyCardFill,
-        borderRadius: BorderRadius.circular(99),
-      ),
-      child: SizedBox(
-        height: height,
-        child: Stack(children: [
-          AnimatedAlign(
-            duration: _reduced(context) ? Duration.zero : const Duration(milliseconds: 260),
-            curve: Curves.easeOutCubic,
-            alignment: Alignment(n == 1 ? 0 : -1 + 2 * selected / (n - 1), 0),
-            child: FractionallySizedBox(
-              widthFactor: 1 / n,
-              heightFactor: 1,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: AppColors.isLight ? Colors.white : AppColors.scorifySurface3,
-                  borderRadius: BorderRadius.circular(99),
-                ),
-              ),
-            ),
-          ),
-          Row(children: [
-            for (var i = 0; i < n; i++)
-              Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    if (i != selected) HapticFeedback.selectionClick();
-                    onTap(i);
-                  },
-                  child: Center(
-                    child: AnimatedDefaultTextStyle(
-                      duration: const Duration(milliseconds: 200),
-                      style: TextStyle(
-                        fontFamily: AppTypography.body,
-                        fontSize: 13,
-                        fontWeight: i == selected ? FontWeight.w700 : FontWeight.w600,
-                        color: i == selected ? AppColors.scorifyInk : AppColors.scorifyTextMuted,
-                      ),
-                      child: Text(labels[i], maxLines: 1, overflow: TextOverflow.ellipsis),
-                    ),
-                  ),
-                ),
-              ),
-          ]),
-        ]),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => FlatTabs(labels: labels, selected: selected, onTap: onTap);
 }
 
 /// Envuelve un ícono (la campana) y lo sacude una vez cada vez que [count]

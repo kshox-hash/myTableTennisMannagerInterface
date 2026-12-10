@@ -1,4 +1,6 @@
+import "package:myttmi/core/ui/flat_tabs.dart";
 import "package:myttmi/features/shell/section_hubs.dart";
+import "package:myttmi/features/home/widget/ef_nav_bar.dart";
 import "package:myttmi/features/favorites/favorites_screen.dart";
 import "package:myttmi/core/ui/section_label.dart";
 import "package:myttmi/core/favorites/favorite_matches.dart";
@@ -14,7 +16,6 @@ import "package:myttmi/core/ui/panel_style.dart";
 import "package:myttmi/core/ui/app_button.dart";
 import "package:myttmi/features/home/presentation/my_matches_screen.dart";
 import "package:myttmi/core/constants/app_typography.dart";
-import "package:myttmi/core/ui/motion.dart";
 import "package:myttmi/core/ui/top_header.dart";
 import "package:myttmi/features/shell/shell_preload.dart";
 import "package:myttmi/features/tournament/models/tournament_model.dart";
@@ -415,7 +416,7 @@ class _HomeScreenState extends State<HomeScreen>
             place: g.length == 1 ? first.categoryName : "${g.length} categorías",
             icon: Icons.how_to_reg_rounded,
             tags: [
-              if (playing || isToday) (playing ? "EN JUEGO" : "HOY", playing ? AppColors.scorifyLive : AppColors.scorifyButterfly),
+              if (playing || isToday) (playing ? "EN JUEGO" : "HOY", playing ? AppColors.scorifyLive : AppColors.scorifyPending),
               if (g.any((e) => e.needsPayment)) ("FALTA PAGAR", AppColors.scorifyPending),
             ],
             onTap: () => _openTournament(first.tournamentId),
@@ -703,7 +704,7 @@ class _HomeScreenState extends State<HomeScreen>
     return Stack(
       children: [
         Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: EdgeInsets.zero,
           // Un solo scroll con el encabezado adentro (sube con el contenido).
           // El contenido llena exactamente la pantalla (alto mínimo =
           // pantalla), así que solo se desplaza si de verdad no cabe; antes,
@@ -716,9 +717,9 @@ class _HomeScreenState extends State<HomeScreen>
                 onRefresh: _load,
                 child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.only(top: 16, bottom: 12),
+                padding: EdgeInsets.fromLTRB(16, 16, 16, EFBottomNav.scrollBottom(context)),
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: box.maxHeight - 28),
+                  constraints: BoxConstraints(minHeight: box.maxHeight - 16 - EFBottomNav.scrollBottom(context)),
                   // Separación pareja de 12 px entre bloques (antes se
                   // repartían para llenar la pantalla y quedaban huecos
                   // grandes); sin partido, el alto que sobra lo toma la
@@ -828,34 +829,14 @@ class _HomeScreenState extends State<HomeScreen>
                             HomeSectionTitle(_myGroups.length > 1 ? "Mis grupos" : "Mi grupo",
                                 icon: Icons.groups_rounded, action: "Ver categoría", onAction: () => _openCategory(g.match)),
                             if (_myGroups.length > 1) ...[
-                              SizedBox(
+                              // Categorías como pestañas planas (antes pastillas).
+                              FlatTabs(
+                                labels: [for (final x in _myGroups) chipLabel(x.match)],
+                                selected: idx,
+                                scrollable: true,
+                                baseline: false,
                                 height: 40,
-                                child: ListView.separated(
-                                  scrollDirection: Axis.horizontal,
-                                  itemCount: _myGroups.length,
-                                  separatorBuilder: (_, __) => const SizedBox(width: 6),
-                                  itemBuilder: (_, i) {
-                                    final on = i == idx;
-                                    return TapFeedback(
-                                      onTap: () => setState(() => _groupIdx = i),
-                                      child: AnimatedContainer(
-                                        duration: const Duration(milliseconds: 200),
-                                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                                        alignment: Alignment.center,
-                                        decoration: BoxDecoration(
-                                          color: on ? AppColors.scorifyMint : AppColors.scorifyInput,
-                                          borderRadius: BorderRadius.circular(99),
-                                        ),
-                                        child: Text(chipLabel(_myGroups[i].match),
-                                            style: TextStyle(
-                                                fontFamily: AppTypography.body,
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.w700,
-                                                color: on ? AppColors.scorifyOnMint : AppColors.scorifyTextMuted)),
-                                      ),
-                                    );
-                                  },
-                                ),
+                                onTap: (i) => setState(() => _groupIdx = i),
                               ),
                               const SizedBox(height: 10),
                             ],
@@ -932,27 +913,9 @@ class _HomeScreenState extends State<HomeScreen>
                               ],
                             ),
                           ),
+                      // "Últimos resultados" ya no va en el Inicio: está en
+                      // Mi juego › Historial.
                       const SizedBox(height: 16),
-                      if (_history.isEmpty)
-                        HomeOpenRows(
-                          title: "Últimos resultados",
-                          emptyIcon: Icons.show_chart_rounded,
-                          emptyText: "Aún no tienes partidos jugados.",
-                          actionLabel: "Historial",
-                          items: const [],
-                          onAll: () => Navigator.pushNamed(context, AppRoutes.history),
-                        )
-                      else ...[
-                        WebSectionLabel("Últimos resultados", icon: Icons.show_chart_rounded, action: "Historial", onAction: () => Navigator.pushNamed(context, AppRoutes.history)),
-                        const SizedBox(height: 10),
-                        HomeRecentResults(
-                          items: _history.take(3).toList(),
-                          myId: _profile?.idUser ?? "",
-                          onOpen: (m) => Navigator.pushNamed(context, AppRoutes.matchDetail,
-                              arguments: {"matchType": m.matchType, "matchId": m.idMatch}),
-                        ),
-                      ],
-                      const SizedBox(height: 12),
                       // Antes "En vivo": repetía "Mis inscripciones" (mismo
                       // campeonato, "EN JUEGO"). Ahora solo aparece cuando ya
                       // hay clasificados, con un nombre que dice qué muestra.

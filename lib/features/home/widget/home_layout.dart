@@ -517,7 +517,7 @@ class HomeRefereeCard extends StatelessWidget {
     return SectionCard(
       title: "Te toca arbitrar",
       icon: Icons.scoreboard_rounded,
-      titleColor: AppColors.scorifyButterfly,
+      titleColor: AppColors.scorifyMint,
       onTap: onTap,
       padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
       child: Row(
@@ -526,8 +526,8 @@ class HomeRefereeCard extends StatelessWidget {
             width: 44,
             height: 44,
             alignment: Alignment.center,
-            decoration: panelBox(color: AppColors.scorifyButterfly),
-            child: Icon(Icons.scoreboard_rounded, color: AppColors.scorifyButterfly),
+            decoration: panelBox(color: AppColors.scorifyMint),
+            child: Icon(Icons.scoreboard_rounded, color: AppColors.scorifyMint),
           ),
           const SizedBox(width: 12),
           Expanded(

@@ -1,22 +1,24 @@
 import "package:myttmi/core/helpers/friendly_error.dart";
 import "dart:async";
+import "dart:ui" show ImageFilter;
 
 import "package:flutter/material.dart";
 import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/constants/app_typography.dart";
 import "package:myttmi/core/navigation/deep_links.dart";
 
-/// Aviso de confirmación (✓ verde) o error (✕ rojo) de una acción: una
-/// píldora centrada abajo, sobre la barra de navegación, con contraste
-/// invertido (blanca en oscuro, negra en claro); se apilan si hay varias. Las notificaciones lo usan
-/// solo con la app abierta, cuando el teléfono no muestra la push.
+/// Aviso de confirmación (✓ lima) o error (✕ rojo) de una acción: una
+/// tarjeta de vidrio esmerilado al centro de la pantalla, con el ícono en un
+/// halo del color del aviso; aparece creciendo suave desde el centro. Se
+/// apilan si hay varios. Las notificaciones lo usan solo con la app abierta,
+/// cuando el teléfono no muestra la push.
 
 /// Dónde está la barra de navegación de abajo: AppShell se registra acá y los
 /// avisos suben por encima de ella mientras sus pestañas estén al frente.
 class ToastLayout {
   ToastLayout._();
   static ModalRoute<dynamic>? shellRoute;
-  static const double navBarHeight = 62; // barra de abajo (Inicio · Campeonatos · Mi juego)
+  static const double navBarHeight = 62; // barra de abajo (Inicio · Campeonatos · Mi juego), ver EFBottomNav.barHeight
 }
 
 enum PopupTone { good, bad, info, time }
@@ -119,31 +121,32 @@ class _PopupStackView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
-    final onShell = ToastLayout.shellRoute?.isCurrent ?? false;
-    // Píldora centrada abajo: sobre el teclado si está abierto; si no, justo
-    // encima de la barra de navegación (o a 20 px del borde fuera del shell).
-    final bottom = mq.viewInsets.bottom > 0
-        ? mq.viewInsets.bottom + 12
-        : mq.padding.bottom + (onShell ? ToastLayout.navBarHeight + 12 : 20);
-    return Positioned(
-      left: 16,
-      right: 16,
-      bottom: bottom,
-      child: ValueListenableBuilder<Set<int>>(
-        valueListenable: PopupStack._leaving,
-        builder: (_, leaving, __) => ValueListenableBuilder<List<PopupItem>>(
-          valueListenable: PopupStack._items,
-          builder: (_, list, __) => Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // El más nuevo queda abajo (más cerca del dedo).
-              for (final n in list)
-                Padding(
-                  key: ValueKey(n.id),
-                  padding: const EdgeInsets.only(top: 8),
-                  child: _Popup(item: n, leaving: leaving.contains(n.id)),
+    // Al centro de lo que se ve: si el teclado está abierto, al centro de lo
+    // que queda arriba de él. Fuera de las tarjetas los toques pasan a la
+    // pantalla de abajo.
+    return Positioned.fill(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(24, mq.padding.top + 24, 24, mq.viewInsets.bottom + mq.padding.bottom + 24),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 360),
+            child: ValueListenableBuilder<Set<int>>(
+              valueListenable: PopupStack._leaving,
+              builder: (_, leaving, __) => ValueListenableBuilder<List<PopupItem>>(
+                valueListenable: PopupStack._items,
+                builder: (_, list, __) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final n in list)
+                      Padding(
+                        key: ValueKey(n.id),
+                        padding: const EdgeInsets.symmetric(vertical: 5),
+                        child: _Popup(item: n, leaving: leaving.contains(n.id)),
+                      ),
+                  ],
                 ),
-            ],
+              ),
+            ),
           ),
         ),
       ),
@@ -161,10 +164,11 @@ class _Popup extends StatefulWidget {
 }
 
 class _PopupState extends State<_Popup> with SingleTickerProviderStateMixin {
-  // Sube un poco desde abajo y aparece; al irse baja y se desvanece.
+  // Crece suave desde el centro (con un leve rebote) y aparece; al irse se
+  // achica un poco y se desvanece.
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 380),
+    duration: const Duration(milliseconds: 420),
     reverseDuration: const Duration(milliseconds: 240),
   )..forward();
 
@@ -180,88 +184,125 @@ class _PopupState extends State<_Popup> with SingleTickerProviderStateMixin {
     super.dispose();
   }
 
+  // Colores por significado: lima = bien, rojo = error, amarillo = hora,
+  // celeste = información.
   static Color _color(PopupTone t) => switch (t) {
-        PopupTone.good => const Color(0xFF22C55E),
-        PopupTone.bad => const Color(0xFFEF4444),
-        PopupTone.time => const Color(0xFFEAB308),
+        PopupTone.good => AppColors.scorifyButterfly,
+        PopupTone.bad => AppColors.scorifyNegative,
+        PopupTone.time => AppColors.scorifyPending,
         PopupTone.info => AppColors.scorifyMint,
       };
 
   @override
   Widget build(BuildContext context) {
     final n = widget.item;
-    final curve = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
-    final size = CurvedAnimation(parent: _c, curve: const Interval(0, 0.5, curve: Curves.easeOut), reverseCurve: const Interval(0.4, 1, curve: Curves.easeIn));
+    final curve = CurvedAnimation(parent: _c, curve: Curves.easeOutBack, reverseCurve: Curves.easeInCubic);
+    final fade = CurvedAnimation(parent: _c, curve: const Interval(0, 0.6, curve: Curves.easeOut), reverseCurve: Curves.easeIn);
+    final size = CurvedAnimation(parent: _c, curve: const Interval(0, 0.4, curve: Curves.easeOut), reverseCurve: const Interval(0.5, 1, curve: Curves.easeIn));
     final accent = _color(n.tone);
-    // Contraste invertido respecto de la pantalla: blanca en modo oscuro y
-    // casi negra en modo claro. Así se nota sin colores chillones.
     final light = AppColors.isLight;
-    final bg = light ? const Color(0xFF14181F) : const Color(0xFFF7F8FA);
-    final fg = light ? Colors.white : const Color(0xFF0E1116);
-    final muted = light ? const Color(0xB3FFFFFF) : const Color(0xFF5B6472);
+    // Vidrio: oscuro y traslúcido en modo oscuro, blanco lechoso en claro.
+    final glass = light ? Colors.white.withValues(alpha: 0.86) : const Color(0xFF0D1A20).withValues(alpha: 0.82);
+    final edge = light ? Colors.black.withValues(alpha: 0.06) : Colors.white.withValues(alpha: 0.10);
+    final fg = AppColors.scorifyInk;
+    final muted = AppColors.scorifyTextMuted;
     final body = (n.body ?? "").trim();
     final compact = body.isEmpty;
 
+    // Ícono dentro de un halo del color del aviso.
     final Widget leading = n.leading ??
-        (n.emoji != null
-            ? Text(n.emoji!, style: const TextStyle(fontSize: 18))
-            : Container(
-                width: 24,
-                height: 24,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
-                child: Icon(n.icon ?? Icons.notifications_rounded, color: Colors.white, size: 16),
-              ));
+        Container(
+          width: 40,
+          height: 40,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: accent.withValues(alpha: 0.16),
+            border: Border.all(color: accent.withValues(alpha: 0.45), width: 1.2),
+            boxShadow: [BoxShadow(color: accent.withValues(alpha: 0.35), blurRadius: 16)],
+          ),
+          child: n.emoji != null
+              ? Text(n.emoji!, style: const TextStyle(fontSize: 19))
+              : Icon(n.icon ?? Icons.notifications_rounded, color: accent, size: 22),
+        );
 
-    final pill = Material(
-      color: bg,
-      elevation: 10,
-      shadowColor: Colors.black.withValues(alpha: 0.5),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(compact ? 999 : 20)),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () {
-          PopupStack.dismiss(n.id);
-          n.onTap?.call();
-        },
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(14, compact ? 11 : 12, compact ? 18 : 8, compact ? 11 : 12),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: compact ? CrossAxisAlignment.center : CrossAxisAlignment.start,
-            children: [
-              leading,
-              const SizedBox(width: 10),
-              Flexible(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      n.title,
-                      maxLines: compact ? 3 : 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, height: 1.3, fontWeight: FontWeight.w600, color: fg),
-                    ),
-                    if (!compact) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        body,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontFamily: AppTypography.body, fontSize: 12.5, height: 1.3, color: muted),
+    final card = DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withValues(alpha: light ? 0.16 : 0.55), blurRadius: 32, offset: const Offset(0, 14)),
+          BoxShadow(color: accent.withValues(alpha: 0.10), blurRadius: 24),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          child: Material(
+            color: glass,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: edge)),
+            child: InkWell(
+              onTap: () {
+                PopupStack.dismiss(n.id);
+                n.onTap?.call();
+              },
+              child: Stack(
+                children: [
+                  // Brillo fino del color del aviso en el borde de arriba.
+                  Positioned(
+                    top: 0,
+                    left: 24,
+                    right: 24,
+                    child: Container(
+                      height: 1.5,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(colors: [accent.withValues(alpha: 0), accent.withValues(alpha: 0.9), accent.withValues(alpha: 0)]),
                       ),
-                    ],
-                  ],
-                ),
+                    ),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(14, 14, compact ? 20 : 10, 14),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        leading,
+                        const SizedBox(width: 13),
+                        Flexible(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                n.title,
+                                maxLines: compact ? 3 : 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontFamily: AppTypography.body, fontSize: 15, height: 1.3, fontWeight: FontWeight.w700, color: fg),
+                              ),
+                              if (!compact) ...[
+                                const SizedBox(height: 3),
+                                Text(
+                                  body,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontFamily: AppTypography.body, fontSize: 13, height: 1.35, color: muted),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        if (!compact)
+                          InkResponse(
+                            onTap: () => PopupStack.dismiss(n.id),
+                            radius: 16,
+                            child: Padding(padding: const EdgeInsets.all(4), child: Icon(Icons.close_rounded, size: 17, color: muted)),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              if (!compact)
-                InkResponse(
-                  onTap: () => PopupStack.dismiss(n.id),
-                  radius: 16,
-                  child: Padding(padding: const EdgeInsets.all(4), child: Icon(Icons.close_rounded, size: 16, color: muted)),
-                ),
-            ],
+            ),
           ),
         ),
       ),
@@ -269,12 +310,12 @@ class _PopupState extends State<_Popup> with SingleTickerProviderStateMixin {
 
     return SizeTransition(
       sizeFactor: size,
-      axisAlignment: 1,
-      child: FadeTransition(
-        opacity: curve,
-        child: SlideTransition(
-          position: Tween(begin: const Offset(0, 0.6), end: Offset.zero).animate(curve),
-          child: ScaleTransition(scale: Tween(begin: 0.94, end: 1.0).animate(curve), child: pill),
+      axisAlignment: 0,
+      // SizeTransition alinea a la izquierda: Center deja la tarjeta al medio.
+      child: Center(
+        child: FadeTransition(
+          opacity: fade,
+          child: ScaleTransition(scale: Tween(begin: 0.86, end: 1.0).animate(curve), child: card),
         ),
       ),
     );

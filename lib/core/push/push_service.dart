@@ -1,5 +1,4 @@
-import "package:myttmi/core/ui/panel_style.dart";
-import "package:myttmi/core/constants/app_colors.dart";
+import "package:myttmi/core/ui/prompt_sheet.dart";
 import "dart:async";
 import "dart:convert";
 
@@ -83,22 +82,22 @@ class PushService {
   static Future<bool> _explainPermission() async {
     final context = DeepLinks.navigatorKey.currentState?.overlay?.context;
     if (context == null) return false;
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Panel.sheetColor,
-        shape: Panel.dialogShape,
-        titlePadding: EdgeInsets.zero,
-        clipBehavior: Clip.antiAlias,
-        title: const PanelTitleBar(title: "¿Te avisamos cuando te toque jugar?"),
-        content: Text(
-          "Te llega un aviso con tu mesa y tu rival, tus resultados y cuándo empieza tu campeonato. Solo lo importante.",
-          style: TextStyle(color: AppColors.scorifyTextMuted, height: 1.4),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("Ahora no")),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text("Sí, avísame")),
+    final yes = await PromptSheet.show<bool>(
+      context,
+      builder: (ctx) => PromptSheet(
+        icon: Icons.notifications_active_rounded,
+        title: "¿Te avisamos cuando te toque jugar?",
+        message: "Solo lo importante del campeonato, directo en tu celular.",
+        benefits: const [
+          PromptBenefit(Icons.table_restaurant_rounded, "Tu mesa y tu rival", "Apenas te llamen a jugar"),
+          PromptBenefit(Icons.emoji_events_rounded, "Tus resultados", "Al terminar cada partido"),
+          PromptBenefit(Icons.event_available_rounded, "Cuándo empieza", "El aviso antes de tu campeonato"),
         ],
+        primaryLabel: "Sí, avísame",
+        onPrimary: () => Navigator.pop(ctx, true),
+        secondaryLabel: "Ahora no",
+        onSecondary: () => Navigator.pop(ctx, false),
+        footnote: "Lo puedes cambiar cuando quieras en los ajustes del celular.",
       ),
     );
     return yes == true;

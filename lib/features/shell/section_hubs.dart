@@ -1,4 +1,4 @@
-import "package:myttmi/core/ui/effects.dart";
+import "package:myttmi/core/ui/flat_tabs.dart";
 import "package:flutter/material.dart";
 import "package:myttmi/core/ui/top_header.dart";
 import "package:myttmi/features/calendar/presentation/calendar_screen.dart";
@@ -39,14 +39,12 @@ class _SectionHubState extends State<SectionHub> {
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
               child: TopHeader(title: widget.title, showBack: false),
             ),
-            const SizedBox(height: 12),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: _HubTabs(
-                labels: [for (final t in widget.tabs) t.$1],
-                selected: sel,
-                onTap: (i) => widget.selected.value = i,
-              ),
+            const SizedBox(height: 8),
+            // Pestañas planas de borde a borde (como las listas).
+            _HubTabs(
+              labels: [for (final t in widget.tabs) t.$1],
+              selected: sel,
+              onTap: (i) => widget.selected.value = i,
             ),
             Expanded(
               child: IndexedStack(
@@ -73,9 +71,7 @@ class _HubTabs extends StatelessWidget {
   const _HubTabs({required this.labels, required this.selected, required this.onTap});
 
   @override
-  Widget build(BuildContext context) =>
-      // La pastilla elegida se desliza hasta la nueva opción (antes saltaba).
-      SlidingSegmented(labels: labels, selected: selected, onTap: onTap);
+  Widget build(BuildContext context) => FlatTabs(labels: labels, selected: selected, onTap: onTap, height: 46);
 }
 
 /// Campeonatos: Todos (buscar e inscribirse) · Míos (antes "Calendario") ·

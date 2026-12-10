@@ -1,6 +1,7 @@
+import "package:myttmi/core/ui/flat_tabs.dart";
 import "package:myttmi/core/ui/effects.dart";
+import "package:myttmi/features/home/widget/ef_nav_bar.dart";
 import "package:myttmi/core/ui/panel_style.dart";
-import "package:myttmi/core/ui/motion.dart";
 import "package:myttmi/core/ui/page_skeleton.dart";
 import "package:myttmi/core/ui/stagger_in.dart";
 import "package:myttmi/core/ui/app_button.dart";
@@ -8,7 +9,6 @@ import "package:flutter/material.dart";
 import "package:myttmi/routes/cyber_page_route.dart";
 import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/constants/app_typography.dart";
-import "package:myttmi/core/ui/glass_card.dart";
 import "package:myttmi/core/ui/list_states.dart";
 import "package:myttmi/core/ui/top_header.dart";
 import "package:myttmi/features/tournament/api/tournament_api.dart";
@@ -228,29 +228,32 @@ class _TournamentsScreenState extends State<TournamentsScreen>
     if (!_loadedOnce) return const PageSkeleton();
     final visible = _visible;
     // El título va dentro de la lista: sube con el contenido al hacer scroll.
+    // Encabezado y filtros con margen; los campeonatos son filas de lista de
+    // borde a borde (sin tarjetas).
+    Widget pad(Widget w) => Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: w);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: EdgeInsets.zero,
       child: RefreshIndicator(
               color: AppColors.scorifyMint,
               onRefresh: _reload,
               child: ListView(
                 controller: _scrollController,
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.symmetric(vertical: 16),
+                padding: EdgeInsets.only(top: 16, bottom: EFBottomNav.scrollBottom(context)),
                 children: [
                   if (!widget.embedded) ...[
-                    const TopHeader(title: "Campeonatos", showBack: false),
+                    pad(const TopHeader(title: "Campeonatos", showBack: false)),
                     const SizedBox(height: 14),
                   ],
                   ...staggerChildren([
-                  Text(
+                  pad(Text(
                     "Descubre tu próximo campeonato de tenis de mesa.",
                     style: AppTypography.bodyMuted,
-                  ),
+                  )),
                   const SizedBox(height: 14),
-                  _filtersCard(),
+                  pad(_filtersCard()),
                   const SizedBox(height: 14),
-                  _filterChips(),
+                  pad(_filterChips()),
                   const SizedBox(height: 14),
                   if (_loading)
                     const Padding(
@@ -258,21 +261,22 @@ class _TournamentsScreenState extends State<TournamentsScreen>
                       child: LoadingState(),
                     )
                   else if (_error != null)
-                    ErrorStateView(
+                    pad(ErrorStateView(
                       message: "No pudimos cargar los campeonatos.\n$_error",
                       onRetry: _reload,
-                    )
+                    ))
                   else if (visible.isEmpty)
-                    const Padding(
+                    pad(const Padding(
                       padding: EdgeInsets.only(top: 24),
                       child: EmptyState(
                         icon: Icons.emoji_events_rounded,
                         message: "No hay campeonatos con ese filtro.",
                       ),
-                    )
+                    ))
                   else
-                    for (final t in visible) ...[
+                    for (final (i, t) in visible.indexed) ...[
                       _TournamentCard(
+                        first: i == 0,
                         tournament: t,
                         onTap: () => Navigator.push(
                           context,
@@ -282,7 +286,6 @@ class _TournamentsScreenState extends State<TournamentsScreen>
                           ),
                         ),
                       ),
-                      const SizedBox(height: 12),
                     ],
                   if (_loadingMore)
                     Padding(
@@ -300,8 +303,10 @@ class _TournamentsScreenState extends State<TournamentsScreen>
     );
   }
 
+  // Sin tarjeta: el buscador va suelto, como el resto de la lista.
   Widget _filtersCard() {
-    return GlassCard(
+    return Padding(
+      padding: EdgeInsets.zero,
       child: Column(
         children: [
           TextField(
@@ -370,24 +375,22 @@ class _TournamentsScreenState extends State<TournamentsScreen>
     // "Finalizados" a una segunda línea en celulares angostos.
     // Barra segmentada premium: negro translúcido con filete fino y esquinas
     // rectas (como el botón "Buscar campeonatos" del Inicio).
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: [
-        for (final e in labels.entries) ...[
-          _FilterChip(
-              label: e.value,
-              selected: _activeFilter == e.key,
-              onTap: () {
-                setState(() => _activeFilter = e.key);
-                // El filtro trabaja sobre lo cargado: con un filtro, se traen
-                // todas las páginas (si no, "Finalizados" salía vacío porque
-                // los terminados quedan al final de la lista).
-                if (e.key != _ActiveFilter.all) _loadAll();
-              },
-            ),
-        ],
-      ],
+    // Filtros planos (texto + raya celeste), sin pastillas.
+    final keys = labels.keys.toList();
+    return FlatTabs(
+      labels: labels.values.toList(),
+      selected: keys.indexOf(_activeFilter),
+      scrollable: true,
+      baseline: false,
+      height: 40,
+      onTap: (i) {
+        final k = keys[i];
+        setState(() => _activeFilter = k);
+        // El filtro trabaja sobre lo cargado: con un filtro, se traen
+        // todas las páginas (si no, "Finalizados" salía vacío porque
+        // los terminados quedan al final de la lista).
+        if (k != _ActiveFilter.all) _loadAll();
+      },
     );
   }
 
@@ -413,49 +416,14 @@ class _TournamentsScreenState extends State<TournamentsScreen>
   }
 }
 
-class _FilterChip extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _FilterChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    // Filtro: el elegido en celeste sólido, los demás en gris (el degradado
-    // queda solo para el botón principal).
-    return TapFeedback(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.scorifyMint : AppColors.scorifyInput,
-          borderRadius: BorderRadius.circular(99),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontFamily: AppTypography.body,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: selected ? AppColors.scorifyOnMint : AppColors.scorifyTextMuted,
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 class _TournamentCard extends StatelessWidget {
   final Tournament tournament;
   final VoidCallback onTap;
 
-  const _TournamentCard({required this.tournament, required this.onTap});
+  /// La primera fila lleva también la línea de arriba.
+  final bool first;
+  const _TournamentCard({required this.tournament, required this.onTap, this.first = false});
 
   @override
   Widget build(BuildContext context) {
@@ -481,9 +449,24 @@ class _TournamentCard extends StatelessWidget {
     // Más contraste que antes (todo era gris sobre gris): bloque de fecha a
     // la izquierda, nombre en blanco fuerte, datos con ícono y el estado en
     // un chip tenue de su color en vez de celeste sólido.
-    return GlassCard(
-      onTap: onTap,
-      padding: const EdgeInsets.all(14),
+    // Fila de lista de borde a borde: sin tarjeta, separada por una línea fina.
+    final line = BorderSide(color: AppColors.scorifyHairline);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Ink(
+          decoration: BoxDecoration(border: Border(top: first ? line : BorderSide.none, bottom: line)),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          child: _row(context, t, status, date, months, faded, place, multiDay, enrolled, quota),
+        ),
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, Tournament t, _Status status, DateTime? date, List<String> months, bool faded, String place, bool multiDay, int enrolled, int? quota) {
+    return Padding(
+      padding: EdgeInsets.zero,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -564,12 +547,13 @@ class _StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // En curso = coral (está pasando ahora), próximo = celeste, el resto gris.
+    // En curso = coral (en juego, igual en toda la app), próximo = amarillo,
+    // finalizado = rojo; sin fecha, gris.
     // Colores sólidos (sin transparencias).
     final (label, bg, fg, dot) = switch (status) {
-      _Status.ongoing => ("En curso", AppColors.scorifyLive, Colors.white, true),
-      _Status.upcoming => ("Próximo", AppColors.scorifyMint, AppColors.scorifyOnMint, false),
-      _Status.finished => ("Finalizado", AppColors.scorifySurface3, AppColors.scorifyText, false),
+      _Status.ongoing => ("En curso", AppColors.scorifyLive, AppColors.scorifyOnLive, true),
+      _Status.upcoming => ("Próximo", AppColors.scorifyPending, const Color(0xFF1A1400), false),
+      _Status.finished => ("Finalizado", AppColors.scorifyNegative, Colors.white, false),
       _Status.unknown => ("Sin fecha", AppColors.scorifySurface3, AppColors.scorifyText, false),
     };
     return Container(

@@ -1,4 +1,4 @@
-import "package:myttmi/core/ui/panel_style.dart";
+import "package:myttmi/core/ui/prompt_sheet.dart";
 import "dart:async";
 import "dart:convert";
 
@@ -74,9 +74,9 @@ class AppUpdate {
   /// puede (otro sistema, error), abre el enlace en el navegador.
   static Future<void> update(BuildContext context) async {
     if (!canSelfUpdate) return openStore();
-    final ok = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
+    final ok = await PromptSheet.show<bool>(
+      context,
+      dismissible: false,
       builder: (_) => const _SelfUpdateDialog(),
     );
     if (ok == false) await openStore();
@@ -86,19 +86,17 @@ class AppUpdate {
   static Future<void> suggest(BuildContext context) async {
     if (!shouldUpdate) return;
     shouldUpdate = false;
-    final go = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Panel.sheetColor,
-        shape: Panel.dialogShape,
-        titlePadding: EdgeInsets.zero,
-        clipBehavior: Clip.antiAlias,
-        title: const PanelTitleBar(title: "Hay una versión nueva"),
-        content: Text("Actualiza MyTTM para tener las últimas mejoras.", style: AppTypography.bodyMuted),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("Ahora no")),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text("Actualizar")),
-        ],
+    final go = await PromptSheet.show<bool>(
+      context,
+      builder: (ctx) => PromptSheet(
+        icon: Icons.rocket_launch_rounded,
+        eyebrow: label.isEmpty ? "Versión nueva" : "Tienes la versión $label",
+        title: "Hay una versión nueva de MyTTM",
+        message: "Trae las últimas mejoras y arreglos. Se descarga en segundos y no pierdes nada.",
+        primaryLabel: "Actualizar ahora",
+        onPrimary: () => Navigator.pop(ctx, true),
+        secondaryLabel: "Más tarde",
+        onSecondary: () => Navigator.pop(ctx, false),
       ),
     );
     if (go == true && context.mounted) await update(context);
@@ -169,39 +167,35 @@ class _SelfUpdateDialogState extends State<_SelfUpdateDialog> {
   @override
   Widget build(BuildContext context) {
     final pct = _progress == null ? null : (_progress! * 100).round();
-    return AlertDialog(
-      backgroundColor: Panel.sheetColor,
-      shape: Panel.dialogShape,
-      titlePadding: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      title: const PanelTitleBar(title: "Actualizando MyTTM"),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(_status, style: AppTypography.bodyMuted),
-          const SizedBox(height: 14),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: _progress,
-              minHeight: 8,
-              backgroundColor: AppColors.scorifySurface2,
-              color: AppColors.scorifyMint,
+    return PopScope(
+      canPop: false,
+      child: PromptSheet(
+        icon: Icons.downloading_rounded,
+        title: "Actualizando MyTTM",
+        message: _status,
+        extra: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              pct == null ? "…" : "$pct%",
+              textAlign: TextAlign.center,
+              style: TextStyle(fontFamily: AppTypography.display, fontSize: 34, fontWeight: FontWeight.w800, color: AppColors.scorifyText),
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            pct == null ? "" : "$pct %",
-            textAlign: TextAlign.right,
-            style: AppTypography.bodyMuted.copyWith(fontSize: 12),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            "Al terminar se abre el instalador: toca \"Instalar\". La primera vez Android te pide permitir instalar apps de MyTTM.",
-            style: AppTypography.bodyMuted.copyWith(fontSize: 12),
-          ),
-        ],
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: LinearProgressIndicator(
+                value: _progress,
+                minHeight: 10,
+                backgroundColor: AppColors.scorifySurface2,
+                color: AppColors.scorifyMint,
+              ),
+            ),
+          ],
+        ),
+        primaryLabel: "Descargando…",
+        onPrimary: null,
+        footnote: "Al terminar se abre el instalador: toca \"Instalar\". La primera vez Android te pide permitir instalar apps de MyTTM.",
       ),
     );
   }

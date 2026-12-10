@@ -1,3 +1,5 @@
+import "package:myttmi/core/ui/edge_to_edge.dart";
+import "package:myttmi/features/home/widget/ef_nav_bar.dart";
 import "package:myttmi/core/helpers/search_text.dart";
 import "package:myttmi/core/ui/panel_style.dart";
 import "package:myttmi/core/ui/user_avatar.dart";
@@ -6,9 +8,9 @@ import "package:myttmi/features/tournament/models/tournament_model.dart";
 import "package:myttmi/features/tournament/api/tournament_api.dart";
 import "package:myttmi/core/ui/category_filter.dart";
 import "package:flutter/material.dart";
+import "package:myttmi/core/api/api_http.dart";
 import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/constants/app_typography.dart";
-import "package:myttmi/core/ui/glass_card.dart";
 import "package:myttmi/core/ui/list_states.dart";
 import "package:myttmi/core/ui/prism_background.dart";
 import "package:myttmi/core/ui/top_header.dart";
@@ -61,7 +63,9 @@ class _TournamentPlayersScreenState extends State<TournamentPlayersScreen> {
   @override
   void initState() {
     super.initState();
-    _future = _fetchAll();
+    _future = InstantLoad.run(_fetchAll, (d) {
+      if (mounted) setState(() => _future = Future.value(d));
+    });
   }
 
   Future<_PlayersData> _fetchAll() async {
@@ -110,10 +114,13 @@ class _TournamentPlayersScreenState extends State<TournamentPlayersScreen> {
     return Scaffold(
       backgroundColor: AppColors.scorifyBg,
       body: PrismBackground(
+        // Sin margen abajo: la barra de navegación flota sobre la lista.
         child: SafeArea(
+          bottom: false,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: EdgeInsets.zero,
             child: ScrollingHeaderPage(
+              sidePadding: 16,
               header: [
                 const SizedBox(height: 16),
                 TopHeader(title: widget.tournamentName, subtitle: "Inscritos"),
@@ -188,19 +195,20 @@ class _TournamentPlayersScreenState extends State<TournamentPlayersScreen> {
                       }
                       final categories = byCategory.keys.toList()..sort();
 
-                      return ListView(
-                        padding: const EdgeInsets.only(bottom: 24),
+                      // Lista de borde a borde (como Campeonatos y los grupos).
+                      return BleedClip(child: ListView(
+                        clipBehavior: Clip.none,
+                        padding: EdgeInsets.only(bottom: EFBottomNav.scrollBottom(context)),
                         children: [
                           bar,
                           if (groupsGenerated) ...[
-                            Material(
+                            EdgeToEdge(
+                              child: Material(
                               color: AppColors.scorifyMint.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(Panel.radius),
                               child: InkWell(
                                 onTap: _goGroups,
-                                borderRadius: BorderRadius.circular(Panel.radius),
                                 child: Padding(
-                                  padding: const EdgeInsets.all(16),
+                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                                   child: Row(
                                     children: [
                                       Container(
@@ -227,7 +235,7 @@ class _TournamentPlayersScreenState extends State<TournamentPlayersScreen> {
                                   ),
                                 ),
                               ),
-                            ),
+                            )),
                             const SizedBox(height: 16),
                           ],
                           for (final cat in categories) ...[
@@ -238,7 +246,7 @@ class _TournamentPlayersScreenState extends State<TournamentPlayersScreen> {
                             const SizedBox(height: 14),
                           ],
                         ],
-                      );
+                      ));
                     },
                   ),
             ),
@@ -266,45 +274,40 @@ class _CategoryPlayersState extends State<_CategoryPlayers> {
   @override
   Widget build(BuildContext context) {
     final players = widget.players;
-    return GlassCard(
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+    return EdgeToEdge(
       child: Column(
         children: [
-          InkWell(
+          Material(
+            color: AppColors.scorifyMint.withValues(alpha: 0.09),
+            child: InkWell(
             onTap: () => setState(() => _open = !_open),
-            borderRadius: BorderRadius.circular(Panel.radius),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 8, 6, 8),
+              padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
               child: Row(
                 children: [
                   Expanded(
                     child: Text(widget.label,
-                        style: TextStyle(fontFamily: AppTypography.body, fontSize: 18, fontWeight: FontWeight.w600, color: AppColors.scorifyText)),
+                        style: TextStyle(fontFamily: AppTypography.display, fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.scorifyInk)),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: panelBox(),
-                    child: Text("${players.length} inscritos",
-                        style: TextStyle(fontFamily: AppTypography.body, fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.scorifyText)),
-                  ),
+                  Text("${players.length} inscritos",
+                      style: TextStyle(fontFamily: AppTypography.body, fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.scorifyTextMuted)),
                   const SizedBox(width: 6),
                   Icon(_open ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded, color: AppColors.scorifyMint),
                 ],
               ),
             ),
-          ),
+          )),
           if (_open) ...[
             const SizedBox(height: 4),
             for (var i = 0; i < players.length; i++)
               InkWell(
-                borderRadius: BorderRadius.circular(Panel.radius),
                 onTap: () => Navigator.pushNamed(
                   context,
                   AppRoutes.playerProfile,
                   arguments: {"userId": players[i].idUser, "playerName": players[i].playerName},
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   child: Row(
                     children: [
                       SizedBox(

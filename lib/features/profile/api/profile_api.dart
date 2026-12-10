@@ -118,6 +118,23 @@ class ProfileApi {
     return (decoded["data"]["id_user"]).toString();
   }
 
+  /// "Buscar jugador": por nombre, apellido o correo exacto (sin correos en la respuesta).
+  Future<List<({String id, String name, String? club, String? avatarUrl})>> findPlayers(String q) async {
+    final uri = Uri.parse("$baseUrl${Endpoints.findPlayers}").replace(queryParameters: {"q": q});
+    final res = await apiHttp.get(uri, headers: await _authHeaders());
+    final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode != 200) throw Exception(decoded["message"] ?? "No se pudo buscar.");
+    return [
+      for (final r in (decoded["data"] as List).cast<Map<String, dynamic>>())
+        (
+          id: r["id_user"].toString(),
+          name: "${r["first_name"] ?? ""} ${r["last_name"] ?? ""}".trim(),
+          club: r["club_name"] as String?,
+          avatarUrl: r["avatar_url"] as String?,
+        ),
+    ];
+  }
+
   /// Elimina la cuenta: el servidor borra los datos personales (nombre,
   /// email, foto, ficha) y deja los resultados de partidos anónimos.
   Future<void> deleteAccount() async {

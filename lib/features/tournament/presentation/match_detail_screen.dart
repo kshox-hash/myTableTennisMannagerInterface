@@ -1,3 +1,5 @@
+import "package:myttmi/features/home/widget/ef_nav_bar.dart";
+import "package:myttmi/core/ui/edge_to_edge.dart";
 import "package:myttmi/core/ui/effects.dart";
 import "package:myttmi/core/ui/motion.dart";
 import "package:myttmi/core/ui/stagger_in.dart";
@@ -12,11 +14,11 @@ import "package:myttmi/core/constants/app_config.dart";
 import "package:myttmi/core/helpers/text_format.dart";
 
 import "package:flutter/material.dart";
+import "package:myttmi/core/api/api_http.dart";
 import "package:myttmi/core/ui/app_toast.dart";
 import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/constants/app_typography.dart";
 import "package:myttmi/core/constants/match_status_labels.dart";
-import "package:myttmi/core/ui/glass_card.dart";
 import "package:myttmi/core/ui/list_states.dart";
 import "package:myttmi/core/ui/prism_background.dart";
 import "package:myttmi/core/ui/top_header.dart";
@@ -49,13 +51,20 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    _future = InstantLoad.run(() => _api.getMatchDetail(widget.matchType, widget.matchId), (d) {
+      if (mounted) setState(() => _future = Future.value(d));
+    });
     _liveTimer = Timer.periodic(const Duration(seconds: 2), (_) async {
       try {
         final m = await _future;
         final played = m.status == "played" || m.status == "walkover";
         final playing = (m.setScores?.isNotEmpty ?? false) || m.tableNumber != null;
-        if (!played && playing && mounted) _load();
+        if (!played && playing && mounted) {
+          // En silencio: se redibuja solo si cambió el marcador.
+          final mark = ApiFreshness.mark;
+          final next = await _api.getMatchDetail(widget.matchType, widget.matchId);
+          if (mounted && ApiFreshness.changedSince(mark)) setState(() => _future = Future.value(next));
+        }
       } catch (_) {}
     });
   }
@@ -105,10 +114,13 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     return Scaffold(
       backgroundColor: AppColors.scorifyBg,
       body: PrismBackground(
+        // Sin margen abajo: la barra de navegación flota sobre el contenido.
         child: SafeArea(
+          bottom: false,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: EdgeInsets.zero,
             child: ScrollingHeaderPage(
+              sidePadding: 16,
               header: [
                 const SizedBox(height: 16),
                 // Como la web: "‹ Volver" y, a la derecha, ♥ Seguir y Compartir.
@@ -187,8 +199,11 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                           _load();
                           await _future;
                         },
-                        child: ListView(
+                        // Tabla y detalles de borde a borde (estilo lista).
+                        child: BleedClip(child: ListView(
+                          clipBehavior: Clip.none,
                           physics: const AlwaysScrollableScrollPhysics(),
+                          padding: EdgeInsets.only(bottom: EFBottomNav.scrollBottom(context)),
                           children: staggerChildren([
                             // Cabecera centrada como la web: campeonato, categoría,
                             // fase, EN VIVO, el marcador grande y los dos jugadores.
@@ -276,7 +291,8 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                             if ((m.setScores ?? const []).isNotEmpty)
                               _SetsTable(m: m, sets1: liveSets1, sets2: liveSets2, live: live)
                             else
-                              GlassCard(
+                              Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 8),
                                 child: Text("No hay detalle de puntos por set para este partido.",
                                     textAlign: TextAlign.center, style: AppTypography.bodyMuted),
                               ),
@@ -337,7 +353,10 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                               ),
                             ],
                             const SizedBox(height: 20),
-                            GlassCard(
+                            EdgeToEdge(
+                              child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                              decoration: BoxDecoration(border: Border.symmetric(horizontal: BorderSide(color: AppColors.scorifyHairline))),
                               child: Column(
                                 children: [
                                   _InfoRow(
@@ -377,9 +396,9 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                                     ),
                                 ],
                               ),
-                            ),
+                            )),
                           ]),
-                        ),
+                        )),
                       );
                     },
                   ),
@@ -411,7 +430,7 @@ class _SetsTable extends StatelessWidget {
     Widget row(int side, String name, int sets, bool shade) => Container(
           color: shade ? AppColors.scorifyInput.withValues(alpha: 0.5) : null,
           child: Row(children: [
-            const SizedBox(width: 12),
+            const SizedBox(width: 16),
             Expanded(
               child: Text(name,
                   maxLines: 1,
@@ -435,22 +454,20 @@ class _SetsTable extends StatelessWidget {
                   bg: open(i) ? AppColors.scorifyNegative.withValues(alpha: 0.15) : null,
                 );
               }),
-            const SizedBox(width: 6),
+            const SizedBox(width: 10),
           ]),
         );
-    return Container(
-      decoration: BoxDecoration(color: AppColors.scorifyCardFill, borderRadius: BorderRadius.circular(8)),
-      clipBehavior: Clip.antiAlias,
+    return EdgeToEdge(
       child: Column(children: [
         Container(
           height: 34,
-          color: AppColors.scorifyInput.withValues(alpha: 0.6),
+          color: AppColors.scorifyMint.withValues(alpha: 0.09),
           child: Row(children: [
-            const SizedBox(width: 12),
+            const SizedBox(width: 16),
             Expanded(child: Text("JUGADOR", style: head)),
             SizedBox(width: 44, child: Center(child: Text("SETS", style: head))),
             for (var i = 0; i < sc.length; i++) SizedBox(width: 30, child: Center(child: Text("${i + 1}", style: head))),
-            const SizedBox(width: 6),
+            const SizedBox(width: 10),
           ]),
         ),
         row(1, m.player1Name, sets1, false),

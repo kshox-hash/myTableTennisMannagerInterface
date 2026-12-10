@@ -76,7 +76,8 @@ const _monthShort = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "se
 /// Partidos agrupados por mes: una tarjeta por mes ("SEPTIEMBRE 2026") con
 /// filas compactas, desde el punto de vista de [ownerId] (quien es dueño del
 /// historial: tú, u otro jugador en su perfil).
-List<Widget> matchesByMonth(BuildContext context, List<PlayerMatchHistoryItem> items, String? ownerId) {
+/// [flat]: meses de borde a borde, sin tarjeta (la lista debe dejar dibujar fuera).
+List<Widget> matchesByMonth(BuildContext context, List<PlayerMatchHistoryItem> items, String? ownerId, {bool flat = false}) {
   final groups = <String, List<PlayerMatchHistoryItem>>{};
   for (final m in items) {
     final d = DateTime.tryParse(m.playedAt ?? "")?.toLocal();
@@ -87,6 +88,7 @@ List<Widget> matchesByMonth(BuildContext context, List<PlayerMatchHistoryItem> i
   groups.forEach((month, list) {
     if (out.isNotEmpty) out.add(const SizedBox(height: 12));
     out.add(SectionCard(
+      flat: flat,
       title: month,
       icon: Icons.calendar_month_rounded,
       trailing: Padding(

@@ -1,6 +1,7 @@
 import "package:myttmi/features/shell/app_shell.dart";
 import "package:myttmi/core/ui/panel_style.dart";
 import "package:flutter/material.dart";
+import "package:myttmi/core/api/api_http.dart";
 import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/constants/app_typography.dart";
 import "package:myttmi/core/constants/match_status_labels.dart";
@@ -28,7 +29,9 @@ class MyMatchesScreen extends StatefulWidget {
 
 class _MyMatchesScreenState extends State<MyMatchesScreen> {
   final _api = PlayerApi();
-  late Future<List<TournamentMatch>> _future = _load();
+  late Future<List<TournamentMatch>> _future = InstantLoad.run(_load, (d) {
+    if (mounted) setState(() => _future = Future.value(d));
+  });
 
   Future<List<TournamentMatch>> _load() async {
     final lists = await Future.wait(widget.tournamentIds.map(_api.getTournamentMatches));

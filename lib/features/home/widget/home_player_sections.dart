@@ -1,3 +1,4 @@
+import "package:myttmi/core/ui/edge_to_edge.dart";
 import "package:myttmi/core/constants/app_colors.dart";
 import "package:flutter/material.dart";
 import "package:myttmi/core/ui/premium_motion.dart";
@@ -73,21 +74,33 @@ class HomeGroupTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rows = [...standings]..sort((a, b) => (a.position ?? 99).compareTo(b.position ?? 99));
-    return HomeCard(
-      onTap: onTap,
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
-      child: Column(
+    // De borde a borde (estilo lista): banda celeste con el grupo y la tabla abajo.
+    return EdgeToEdge(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Text("Grupo ${groupName.replaceFirst(RegExp(r"^GR-?", caseSensitive: false), "")}",
-                  style: _s(15, w: FontWeight.w800)),
-              const SizedBox(width: 8),
-              Expanded(child: Text(category, maxLines: 1, overflow: TextOverflow.ellipsis, style: _s(12, c: _muted))),
-            ],
+          Container(
+            color: AppColors.scorifyMint.withValues(alpha: 0.09),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              children: [
+                Text("Grupo ${groupName.replaceFirst(RegExp(r"^GR-?", caseSensitive: false), "")}",
+                    style: TextStyle(fontFamily: AppTypography.display, fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.scorifyInk)),
+                const SizedBox(width: 8),
+                Expanded(child: Text(category, maxLines: 1, overflow: TextOverflow.ellipsis, style: _s(12, c: _muted))),
+                Icon(Icons.chevron_right_rounded, color: AppColors.scorifyMint, size: 22),
+              ],
+            ),
           ),
-          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
           Row(
             children: [
               const SizedBox(width: 22),
@@ -121,7 +134,12 @@ class HomeGroupTable extends StatelessWidget {
               ],
             ),
           ),
+              ],
+            ),
+          ),
         ],
+      ),
+        ),
       ),
     );
   }

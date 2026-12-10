@@ -1,4 +1,6 @@
+import "package:myttmi/core/ui/edge_to_edge.dart";
 import 'package:myttmi/core/ui/panel_style.dart';
+import "package:myttmi/features/home/widget/ef_nav_bar.dart";
 import 'package:myttmi/core/ui/page_skeleton.dart';
 import 'package:myttmi/core/ui/stagger_in.dart';
 import 'package:myttmi/core/ui/stat_gauge.dart';
@@ -164,8 +166,9 @@ class _StatsScreenState extends State<StatsScreen> with TabAutoRefreshMixin<Stat
     final perTenText = (rate * 10).toStringAsFixed(1).replaceAll(".0", "").replaceAll(".", ",");
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: EdgeInsets.zero,
       child: ScrollingHeaderPage(
+        sidePadding: 16,
         header: [
           const SizedBox(height: 16),
           if (widget.showHeader) ...[
@@ -180,9 +183,11 @@ class _StatsScreenState extends State<StatsScreen> with TabAutoRefreshMixin<Stat
                     : RefreshIndicator(
                         color: AppColors.scorifyMint,
                         onRefresh: _load,
-                        child: ListView(
+                        // Secciones de borde a borde (estilo lista).
+                        child: BleedClip(child: ListView(
+                          clipBehavior: Clip.none,
                           physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.only(bottom: 24),
+                          padding: EdgeInsets.only(bottom: EFBottomNav.scrollBottom(context)),
                           children: staggerChildren([
                             // ── Tabla con todos los datos (simple y clara) y
                             // el resumen en frases. Antes: carta con estrella y
@@ -195,6 +200,7 @@ class _StatsScreenState extends State<StatsScreen> with TabAutoRefreshMixin<Stat
                             // Respaldo si el servidor todavía no calcula el
                             // rendimiento: los totales de siempre.
                             SectionCard(
+                              flat: true,
                               title: "Partidos",
                               icon: Icons.insights_rounded,
                               padding: const EdgeInsets.all(16),
@@ -248,6 +254,7 @@ class _StatsScreenState extends State<StatsScreen> with TabAutoRefreshMixin<Stat
                             // ── Racha y forma: los últimos 5, del más viejo al último ──
                             const SizedBox(height: 14),
                             SectionCard(
+                              flat: true,
                               title: "Racha",
                               icon: Icons.local_fire_department_rounded,
                               titleColor: _fire,
@@ -296,6 +303,7 @@ class _StatsScreenState extends State<StatsScreen> with TabAutoRefreshMixin<Stat
                             if (_recent.isNotEmpty) ...[
                               const SizedBox(height: 14),
                               SectionCard(
+                              flat: true,
                                 title: "Últimos 6 meses",
                                 icon: Icons.bar_chart_rounded,
                                 trailing: const Row(
@@ -311,6 +319,7 @@ class _StatsScreenState extends State<StatsScreen> with TabAutoRefreshMixin<Stat
                               ),
                               const SizedBox(height: 14),
                               SectionCard(
+                              flat: true,
                                 title: "Efectividad por mes",
                                 icon: Icons.show_chart_rounded,
                                 padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
@@ -321,6 +330,7 @@ class _StatsScreenState extends State<StatsScreen> with TabAutoRefreshMixin<Stat
                             // ── Sets ── (solo de respaldo: el análisis ahora es por partido)
                             if (perf == null) const SizedBox(height: 14),
                             if (perf == null) SectionCard(
+                              flat: true,
                               title: "Sets",
                               icon: Icons.scoreboard_rounded,
                               trailing: sets == 0 ? null : Text("${(setRate * 100).round()}% ganados", style: TextStyle(fontFamily: AppTypography.body, fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.scorifyButterfly)),
@@ -372,6 +382,7 @@ class _StatsScreenState extends State<StatsScreen> with TabAutoRefreshMixin<Stat
                             // ── Últimos partidos ──
                             const SizedBox(height: 14),
                             SectionCard(
+                              flat: true,
                               title: "Últimos partidos",
                               icon: Icons.history_rounded,
                               trailing: _recent.isEmpty
@@ -399,7 +410,7 @@ class _StatsScreenState extends State<StatsScreen> with TabAutoRefreshMixin<Stat
                                     ),
                             ),
                           ]),
-                        ),
+                        )),
                       ),
       ),
     );

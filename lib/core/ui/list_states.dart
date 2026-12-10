@@ -4,7 +4,6 @@ import 'package:myttmi/core/helpers/friendly_error.dart';
 import 'package:flutter/material.dart';
 import 'package:myttmi/core/constants/app_colors.dart';
 import 'package:myttmi/core/constants/app_typography.dart';
-import 'glass_card.dart';
 import 'pill_button.dart';
 
 /// Carga tipo "skeleton": tarjetas grises con la forma del contenido que
@@ -86,7 +85,8 @@ class EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     // Mini ilustración: el ícono dentro de un círculo suave del celeste de
     // marca (antes un ícono gris suelto, se veía "sin terminar").
-    return GlassCard(
+    // Sin tarjeta (estilo lista): ícono, texto y botón sueltos y centrados.
+    return Padding(
       padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 20),
       child: Column(
         children: [
@@ -119,7 +119,7 @@ class ErrorStateView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassCard(
+    return Padding(
       padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 20),
       child: Column(
         children: [

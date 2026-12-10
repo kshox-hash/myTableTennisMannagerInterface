@@ -154,7 +154,9 @@ class AchievementsCard extends StatefulWidget {
   final bool showEmpty;
   /// Tu nombre (perfil propio): habilita compartir cada podio.
   final String? shareAs;
-  const AchievementsCard({super.key, required this.achievements, this.showEmpty = false, this.shareAs});
+  /// Estilo lista (de borde a borde, sin tarjeta).
+  final bool flat;
+  const AchievementsCard({super.key, required this.achievements, this.showEmpty = false, this.shareAs, this.flat = false});
 
   @override
   State<AchievementsCard> createState() => _AchievementsCardState();
@@ -178,6 +180,7 @@ class _AchievementsCardState extends State<AchievementsCard> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: SectionCard(
+        flat: widget.flat,
         title: "Logros",
         icon: Icons.emoji_events_rounded,
         trailing: list.isEmpty

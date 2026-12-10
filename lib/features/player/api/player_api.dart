@@ -99,12 +99,29 @@ class PlayerApi {
 
   // Todos los grupos de la categoría (no solo "el mío") — para poder ver
   // cómo van los demás grupos, igual que en el panel admin.
+  // Si ya se están pidiendo los grupos de esa categoría (p. ej. adelantados
+  // al abrir Partidos), se espera ese mismo pedido en vez de hacer otro.
+  static final _groupsInFlight = <String, Future<CategoryGroupsView>>{};
+
   Future<CategoryGroupsView> getAllGroups(
     String tournamentId,
-    String categoryId,
-  ) async {
+    String categoryId, {
+    String? onlyGroup,
+  }) {
+    if (onlyGroup != null) return _fetchGroups(tournamentId, categoryId, onlyGroup);
+    final key = "$tournamentId/$categoryId";
+    final running = _groupsInFlight[key];
+    if (running != null) return running;
+    final f = _fetchGroups(tournamentId, categoryId, null);
+    _groupsInFlight[key] = f;
+    f.whenComplete(() => _groupsInFlight.remove(key)).ignore();
+    return f;
+  }
+
+  Future<CategoryGroupsView> _fetchGroups(String tournamentId, String categoryId, String? onlyGroup) async {
     final data =
-        await _get(Endpoints.allGroups(tournamentId, categoryId))
+        await _get(Endpoints.allGroups(tournamentId, categoryId),
+                query: onlyGroup != null ? {"id_group": onlyGroup} : null)
             as Map<String, dynamic>;
     return CategoryGroupsView.fromJson(data);
   }
@@ -145,11 +162,20 @@ class PlayerApi {
   /// piden todas las páginas. (Con una sola página, en torneos de más de 100
   /// partidos la llave —y la pre-llave— quedaban afuera.)
   Future<List<TournamentMatch>> getAllTournamentMatches(String tournamentId, {String? categoryId}) async {
-    final out = <TournamentMatch>[];
-    for (var offset = 0; offset < 5000; offset += 100) {
-      final p = await getTournamentMatchesPage(tournamentId, categoryId: categoryId, limit: 100, offset: offset);
+    // El servidor entrega de a 100. La primera página dice cuántos hay y el
+    // resto se pide todo a la vez (antes, una tras otra: con 400 partidos
+    // eran 4 viajes seguidos a Render, ~1 s, cada 4 s en vivo).
+    const size = 100;
+    final first = await getTournamentMatchesPage(tournamentId, categoryId: categoryId, limit: size, offset: 0);
+    final out = <TournamentMatch>[...first.items];
+    if (first.items.length < size || out.length >= first.total) return out;
+    final total = first.total.clamp(0, 5000);
+    final rest = await Future.wait([
+      for (var offset = size; offset < total; offset += size)
+        getTournamentMatchesPage(tournamentId, categoryId: categoryId, limit: size, offset: offset),
+    ]);
+    for (final p in rest) {
       out.addAll(p.items);
-      if (p.items.length < 100 || out.length >= p.total) break;
     }
     return out;
   }
@@ -186,6 +212,35 @@ class PlayerApi {
         await _get(Endpoints.matchDetail(matchType, matchId))
             as Map<String, dynamic>;
     return MatchDetail.fromJson(data);
+  }
+
+  /// Varios partidos en una sola consulta ("Partidos guardados"). Devuelve
+  /// solo los que existen, con clave "tipo:id". Si la consulta combinada
+  /// falla (p. ej. el servidor todavía no tiene la ruta), los pide uno por
+  /// uno como antes.
+  Future<Map<String, MatchDetail>> getMatchDetails(
+    List<(String, String)> items,
+  ) async {
+    if (items.isEmpty) return {};
+    try {
+      final data = await _get(
+        Endpoints.matchDetails,
+        query: {"ids": items.map((i) => "${i.$1}:${i.$2}").join(",")},
+      ) as List;
+      return {
+        for (final j in data)
+          "${j["match_type"]}:${j["id_match"]}":
+              MatchDetail.fromJson(j as Map<String, dynamic>),
+      };
+    } catch (_) {
+      final out = <String, MatchDetail>{};
+      await Future.wait(items.map((i) async {
+        try {
+          out["${i.$1}:${i.$2}"] = await getMatchDetail(i.$1, i.$2);
+        } catch (_) {}
+      }));
+      return out;
+    }
   }
 
   Future<List<PlayerMatchHistoryItem>> getPlayerMatchHistory(

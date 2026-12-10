@@ -8,7 +8,7 @@ import "package:myttmi/core/constants/app_typography.dart";
 import "package:myttmi/core/helpers/endpoints.dart";
 import "package:myttmi/core/helpers/text_format.dart";
 import "package:myttmi/core/storage/session_storage.dart";
-import "package:myttmi/core/ui/app_button.dart";
+import "package:myttmi/core/ui/prompt_sheet.dart";
 import "package:myttmi/core/ui/app_toast.dart";
 import "package:myttmi/features/tournament/api/tournament_api.dart";
 
@@ -50,7 +50,7 @@ class AccountLinks {
       for (final r in rows) {
         if (_postponed.contains(r["id_request"].toString())) continue;
         if (!context.mounted) return;
-        final answered = await showDialog<bool>(context: context, builder: (_) => _AccountLinkDialog(request: r));
+        final answered = await PromptSheet.show<bool>(context, builder: (_) => _AccountLinkDialog(request: r));
         if (answered != true) _postponed.add(r["id_request"].toString());
       }
     } catch (_) {
@@ -126,11 +126,11 @@ class _AccountLinkDialogState extends State<_AccountLinkDialog> {
       );
       // El Inicio se recarga entero: aparecen el grupo y los partidos.
       if (linked) TournamentApi.enrollmentsChanged.value++;
-      Navigator.pop(context, true);
+      if (ModalRoute.of(context)?.isCurrent ?? false) Navigator.pop(context, true); // si ya lo cerró deslizando, no cerrar otra pantalla
     } on _Gone catch (e) {
       if (!mounted) return;
       showToast(context, e.message, error: true);
-      Navigator.pop(context, true);
+      if (ModalRoute.of(context)?.isCurrent ?? false) Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -146,55 +146,39 @@ class _AccountLinkDialogState extends State<_AccountLinkDialog> {
     final categories = (r["categories"] as List? ?? const []).map((e) => e.toString());
     final detail = [...categories, if (r["club_name"] != null) r["club_name"].toString()].join(" · ");
     final muted = TextStyle(fontFamily: AppTypography.body, fontSize: 13.5, height: 1.4, color: AppColors.scorifyTextMuted);
-    return Dialog(
-      backgroundColor: AppColors.isLight ? Colors.white : const Color(0xFF193139),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 400),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(children: [
-                Expanded(
-                  child: Text("¿Eres tú?",
-                      style: TextStyle(fontFamily: AppTypography.display, fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.scorifyText)),
-                ),
-                IconButton(
-                  onPressed: _sending ? null : () => Navigator.pop(context, false),
-                  icon: Icon(Icons.close_rounded, color: AppColors.scorifyTextMuted),
-                  tooltip: "Responder después",
-                ),
-              ]),
-              Text("La mesa de control de ${prettyTitle((r["tournament_name"] ?? "").toString())} quiere enlazar a este jugador con tu cuenta:", style: muted),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                decoration: BoxDecoration(color: AppColors.scorifySurface3.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(14)),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text((r["walkin_name"] ?? "").toString(),
-                      style: TextStyle(fontFamily: AppTypography.display, fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.scorifyInk)),
-                  if (detail.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(detail, style: muted)),
-                ]),
-              ),
-              const SizedBox(height: 12),
-              Text("Si aceptas, su grupo, sus partidos y sus resultados en este campeonato quedan en tu cuenta. Si no eres tú, recházala.",
-                  style: muted.copyWith(fontSize: 12.5)),
-              if (_error != null) ...[
-                const SizedBox(height: 10),
-                Text(_error!, style: muted.copyWith(fontWeight: FontWeight.w600, color: AppColors.scorifyNegative)),
-              ],
-              const SizedBox(height: 18),
-              AppButton(label: "Sí, soy yo", height: 46, onPressed: _sending ? null : () => _reply(true)),
-              const SizedBox(height: 8),
-              AppButton.outline(label: "No soy yo", height: 46, onPressed: _sending ? null : () => _reply(false)),
-            ],
+    return PromptSheet(
+      icon: Icons.link_rounded,
+      eyebrow: prettyTitle((r["tournament_name"] ?? "").toString()),
+      title: "¿Eres tú?",
+      message: "La mesa de control quiere enlazar a este jugador con tu cuenta:",
+      extra: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(color: AppColors.scorifySurface2, borderRadius: BorderRadius.circular(16)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text((r["walkin_name"] ?? "").toString(),
+                  style: TextStyle(fontFamily: AppTypography.body, fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.scorifyText)),
+              if (detail.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 3), child: Text(detail, style: muted)),
+            ]),
           ),
-        ),
+          const SizedBox(height: 12),
+          Text("Si aceptas, su grupo, sus partidos y sus resultados en este campeonato quedan en tu cuenta. Si no eres tú, recházala.",
+              textAlign: TextAlign.center, style: muted.copyWith(fontSize: 12.5)),
+          if (_error != null) ...[
+            const SizedBox(height: 10),
+            Text(_error!, textAlign: TextAlign.center, style: muted.copyWith(fontWeight: FontWeight.w600, color: AppColors.scorifyNegative)),
+          ],
+        ],
       ),
+      primaryLabel: "Sí, soy yo",
+      onPrimary: () => _reply(true),
+      secondaryLabel: "No soy yo",
+      secondaryOutlined: true,
+      onSecondary: () => _reply(false),
+      busy: _sending,
+      footnote: "Desliza hacia abajo para responder después.",
     );
   }
 }

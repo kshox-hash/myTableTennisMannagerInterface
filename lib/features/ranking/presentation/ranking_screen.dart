@@ -57,12 +57,19 @@ class _RankingScreenState extends State<RankingScreen> {
       _rows = null;
       _error = null;
     });
-    try {
-      final r = await apiHttp.get(Uri.parse("${AppConfig.baseUrl}${Endpoints.base}/ranking/public?limit=100&copa=$_copa"));
+    final copa = _copa;
+    Future<List<_Row>> fetch() async {
+      final r = await apiHttp.get(Uri.parse("${AppConfig.baseUrl}${Endpoints.base}/ranking/public?limit=100&copa=$copa"));
       final body = jsonDecode(r.body);
       final data = body is Map ? body["data"] : body;
       if (r.statusCode >= 400 || data is! List) throw Exception("ranking");
-      if (mounted) setState(() => _rows = data.cast<Map<String, dynamic>>().map(_Row.fromJson).toList());
+      return data.cast<Map<String, dynamic>>().map(_Row.fromJson).toList();
+    }
+    try {
+      final rows = await InstantLoad.run(fetch, (fresh) {
+        if (mounted && _copa == copa) setState(() => _rows = fresh);
+      });
+      if (mounted && _copa == copa) setState(() => _rows = rows);
     } catch (_) {
       if (mounted) setState(() => _error = "No se pudo cargar el ranking");
     }

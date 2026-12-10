@@ -1,8 +1,9 @@
 import "package:myttmi/features/shell/section_hubs.dart";
+import "package:myttmi/features/home/widget/ef_nav_bar.dart";
 import "package:flutter/material.dart";
 import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/constants/app_typography.dart";
-import "package:myttmi/core/ui/glass_card.dart";
+import "package:myttmi/core/ui/edge_to_edge.dart";
 import "package:myttmi/core/ui/list_states.dart";
 import "package:myttmi/core/ui/prism_background.dart";
 import "package:myttmi/core/ui/top_header.dart";
@@ -57,6 +58,23 @@ class _FollowingScreenState extends State<FollowingScreen> {
   static const _months = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
   String _date(DateTime? d) => d == null ? "Sin fecha" : "${d.day} ${_months[d.month - 1]} ${d.year}";
 
+  /// Fila de borde a borde (estilo lista) con línea fina abajo (y arriba si es la primera).
+  Widget _row({required bool first, required VoidCallback onTap, required Widget child}) {
+    final line = BorderSide(color: AppColors.scorifyHairline);
+    return EdgeToEdge(
+      child: DecoratedBox(
+        decoration: BoxDecoration(border: Border(top: first ? line : BorderSide.none, bottom: line)),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(padding: const EdgeInsets.fromLTRB(16, 14, 12, 14), child: child),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final items = _items;
@@ -65,7 +83,7 @@ class _FollowingScreenState extends State<FollowingScreen> {
             onRefresh: _load,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+              padding: EdgeInsets.fromLTRB(16, 16, 16, EFBottomNav.scrollBottom(context)),
               children: [
                 if (!widget.embedded) ...[
                   const TopHeader(title: "Campeonatos que sigo", subtitle: "Sin jugarlos: te avisamos de lo importante."),
@@ -74,9 +92,9 @@ class _FollowingScreenState extends State<FollowingScreen> {
                   // Partidos guardados (♥): antes era otra opción del menú.
                   ValueListenableBuilder<List<FavoriteMatch>>(
                     valueListenable: FavoriteMatches.items,
-                    builder: (context, favs, _) => GlassCard(
+                    builder: (context, favs, _) => _row(
+                      first: true,
                       onTap: () => Navigator.push(context, CyberPageRoute(builder: (_) => const FavoritesScreen())),
-                      padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
                       child: Row(
                         children: [
                           Icon(Icons.favorite_rounded, color: AppColors.scorifyBadge, size: 22),
@@ -118,10 +136,10 @@ class _FollowingScreenState extends State<FollowingScreen> {
                     onAction: () => CompetitionsHub.segment.value = 0,
                   )
                 else
-                  for (final f in items) ...[
-                    GlassCard(
+                  for (final (i, f) in items.indexed) ...[
+                    _row(
+                      first: i == 0,
                       onTap: () => _open(f),
-                      padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
                       child: Row(
                         children: [
                           Icon(Icons.notifications_active_rounded, color: AppColors.scorifyMint, size: 22),
@@ -154,7 +172,6 @@ class _FollowingScreenState extends State<FollowingScreen> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 10),
                   ],
               ],
             ),

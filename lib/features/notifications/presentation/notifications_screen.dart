@@ -1,6 +1,7 @@
 import "package:myttmi/features/notifications/notification_nav.dart";
 import "package:myttmi/core/ui/motion.dart";
 import "package:flutter/material.dart";
+import "package:myttmi/core/api/api_http.dart";
 import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/constants/app_typography.dart";
 import "package:myttmi/core/ui/list_states.dart";
@@ -24,7 +25,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   // Ícono y color de cada aviso (como la web).
   (IconData, Color) _look(String type) {
-    if (type.startsWith("referee")) return (Icons.gavel_rounded, AppColors.scorifyButterfly);
+    if (type.startsWith("referee")) return (Icons.gavel_rounded, AppColors.scorifyMint);
     if (type == "match_up_soon" || type == "match_on_table" || type == "next_match_ready") return (Icons.schedule_rounded, AppColors.scorifyPending);
     if (type.startsWith("group") || type == "groups_started" || type == "groups_ending") return (Icons.groups_outlined, AppColors.scorifyMint);
     if (type.startsWith("bracket") || type == "final_position" || type == "tournament_finished") return (Icons.emoji_events_outlined, AppColors.scorifyMint);
@@ -44,7 +45,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    _future = InstantLoad.run(() => _api.list(), (d) {
+      if (mounted) setState(() => _future = Future.value(d));
+    });
   }
 
   void _load() {

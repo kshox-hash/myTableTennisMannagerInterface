@@ -22,7 +22,6 @@ class WebTopBar extends StatelessWidget {
         padding: EdgeInsets.only(top: topInset),
         decoration: BoxDecoration(
           color: AppColors.scorifyNavbar,
-          border: Border(bottom: BorderSide(color: AppColors.scorifyHairline)),
         ),
         child: SizedBox(
           height: 58,

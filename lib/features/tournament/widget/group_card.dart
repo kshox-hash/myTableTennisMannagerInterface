@@ -1,6 +1,6 @@
 import "package:myttmi/core/helpers/search_text.dart";
+import "package:myttmi/core/ui/edge_to_edge.dart";
 import "package:myttmi/core/ui/effects.dart";
-import "package:myttmi/core/ui/panel_style.dart";
 import "package:myttmi/core/ui/sets_pill.dart";
 import "package:myttmi/features/tournament/widget/pro_match_card.dart";
 import "package:flutter/material.dart";
@@ -70,27 +70,27 @@ class GroupCard extends StatelessWidget {
     // Como la tarjeta de grupo de la web: "Grupo 1 · 0 de 3 jugados", tabla
     // # / JUGADOR / PJ / PG / SETS y, debajo, los partidos a la vista
     // (los en mesa primero, en franja roja).
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.scorifyCardFill,
-        border: Border.all(color: AppColors.scorifyHairline),
-        borderRadius: BorderRadius.circular(Panel.radius),
-      ),
-      clipBehavior: Clip.antiAlias,
+    // De borde a borde, sin tarjeta. Cada grupo empieza con una franja de
+    // fondo suave (así se ve dónde empieza uno y termina el otro); sin
+    // filas alternadas ni líneas entre partidos.
+    return EdgeToEdge(
+      child: Container(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+          Container(
+            // Celeste suave (no gris: se confundía con los campos de texto).
+            color: AppColors.scorifyMint.withValues(alpha: 0.09),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-              Text(_label(group.groupName), style: TextStyle(fontFamily: AppTypography.display, fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.scorifyText)),
+              Text(_label(group.groupName), style: TextStyle(fontFamily: AppTypography.display, fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.scorifyInk)),
               const Spacer(),
               Text(playedCount == matches.length && playedCount > 0 ? "Terminado" : "$playedCount de ${matches.length} jugados",
                   style: TextStyle(fontFamily: AppTypography.body, fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.scorifyTextMuted)),
             ]),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
             child: Row(
               children: [
                 SizedBox(width: 32, child: Text("#", style: _head)),
@@ -104,17 +104,19 @@ class GroupCard extends StatelessWidget {
           for (var i = 0; i < members.length; i++)
             _memberRow(context, members[i], i, standing[members[i].idUser], stat),
           if (matches.isNotEmpty) ...[
-            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+              child: Text("PARTIDOS", style: _head),
+            ),
             // Cada partido abre su detalle (ahí está ♥ Seguir); antes eran
             // filas de solo lectura y no había cómo entrar desde el grupo.
             for (final m in live) _tapToMatch(context, m, _liveRow(m)),
-            for (var i = 0; i < rest.length; i++) ...[
-              if (i > 0 || live.isEmpty) Divider(height: 1, thickness: 1, color: AppColors.isLight ? const Color(0xFFC7C7C7) : AppColors.scorifyHairline),
-              _tapToMatch(context, rest[i], _vsRow(rest[i])),
-            ],
+            for (final m in rest) _tapToMatch(context, m, _vsRow(m)),
+            const SizedBox(height: 10),
           ] else
             const SizedBox(height: 8),
         ],
+      ),
       ),
     );
   }
@@ -254,7 +256,7 @@ class GroupCard extends StatelessWidget {
     return Material(
       color: me
           ? AppColors.scorifyButterfly.withValues(alpha: 0.15)
-          : (i.isOdd ? AppColors.scorifyText.withValues(alpha: 0.03) : Colors.transparent),
+          : Colors.transparent,
       child: InkWell(
         onTap: () => Navigator.pushNamed(
           context,

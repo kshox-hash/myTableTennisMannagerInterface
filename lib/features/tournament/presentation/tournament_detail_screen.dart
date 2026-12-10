@@ -1,4 +1,7 @@
+import "package:myttmi/core/ui/flat_tabs.dart";
 import "package:myttmi/core/ui/section_label.dart";
+import "package:myttmi/features/home/widget/ef_nav_bar.dart";
+import "package:myttmi/core/api/api_http.dart";
 import "package:myttmi/core/ui/motion.dart";
 import "package:myttmi/core/helpers/search_text.dart";
 import "package:myttmi/core/monitoring.dart";
@@ -143,7 +146,9 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
   // pantalla y solo se usaba la cantidad, que ya viene en cada categoría.
   Future<void> _refresh() async {
     try {
-      final fresh = await api.getTournamentById(_tournament.idTournament);
+      final fresh = await InstantLoad.run(() => api.getTournamentById(_tournament.idTournament), (d) {
+        if (mounted) setState(() => _tournament = d);
+      });
       if (!mounted) return;
       setState(() {
         _tournament = fresh;
@@ -295,15 +300,21 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
         ),
       );
 
-  Widget _card(List<Widget> rows) => Container(
-        decoration: BoxDecoration(color: AppColors.scorifyCardFill, border: Border.all(color: AppColors.scorifyHairline), borderRadius: BorderRadius.circular(Panel.radius), boxShadow: lightCardShadow),
+  // Filas de lista de borde a borde (sin tarjeta), con línea arriba y abajo.
+  Widget _card(List<Widget> rows) => _FullBleed(Container(
+        decoration: BoxDecoration(border: Border.symmetric(horizontal: BorderSide(color: AppColors.scorifyHairline))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           for (var i = 0; i < rows.length; i++) ...[
             if (i > 0) Divider(height: 1, thickness: 1, color: AppColors.scorifyHairline),
             rows[i],
           ],
         ]),
-      );
+      ));
+
+  /// Da el margen de 16 a todo menos a lo marcado como [_FullBleed].
+  List<Widget> _bleed(List<Widget> ws) => [
+        for (final w in ws) w is _FullBleed ? w.child : Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: w),
+      ];
 
   Widget _mineRow(TournamentCategory c, bool multiDay) {
     final when = _when(c, multiDay);
@@ -544,6 +555,7 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
       backgroundColor: AppColors.scorifyBg,
       body: PrismBackground(
         child: SafeArea(
+          bottom: false,
           top: false,
           child: !_participantsLoaded
               ? const LoadingState()
@@ -552,8 +564,10 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
                   onRefresh: _refresh,
                   child: ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
-                    children: [
+                    padding: EdgeInsets.fromLTRB(0, 18, 0, EFBottomNav.scrollBottom(context)),
+                    // Todo con margen salvo las listas (_FullBleed), que van de
+                    // borde a borde como filas.
+                    children: _bleed([
                       Align(
                         alignment: Alignment.centerLeft,
                         child: TapFeedback(
@@ -682,59 +696,62 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
                         Text(t.categories.isEmpty ? "Este campeonato no tiene categorías aún." : "No hay categorías con este filtro.", style: AppTypography.bodyMuted)
                       else
                         for (final g in groups.entries) ...[
-                          Builder(builder: (context) {
+                          _FullBleed(Builder(builder: (context) {
                             final prices = g.value.map((c) => c.inscriptionPrice).toSet();
                             return Container(
-                              decoration: BoxDecoration(color: AppColors.scorifyCardFill, border: Border.all(color: AppColors.scorifyHairline), borderRadius: BorderRadius.circular(Panel.radius), boxShadow: lightCardShadow),
+                              decoration: BoxDecoration(border: Border.symmetric(horizontal: BorderSide(color: AppColors.scorifyHairline))),
                               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                                // Como la web: nombre y precio en texto simple, separados
-                                // del cuerpo por una línea fina (sin franja ni pastilla).
-                                // Encabezado: barrita celeste + nombre fuerte y el precio en chip sólido.
-                                Padding(
-                                  padding: EdgeInsets.fromLTRB(16, 14, 16, prices.length == 1 ? 4 : 12),
-                                  child: Row(children: [
-                                    Container(
-                                      width: 4,
-                                      height: 18,
-                                      decoration: BoxDecoration(color: AppColors.scorifyMint, borderRadius: BorderRadius.circular(2)),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Text(g.key,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(fontFamily: AppTypography.display, fontSize: 18.5, fontWeight: FontWeight.w800, color: AppColors.scorifyInk)),
-                                    ),
+                                // Encabezado del grupo: franja con fondo suave, la etiqueta
+                                // "CATEGORÍA" y el nombre; abajo van sus ramas (Damas,
+                                // Varones, Mixto) como filas con sangría.
+                                Container(
+                                  // Celeste suave (no gris: se confundía con los campos de texto).
+                                  color: AppColors.scorifyMint.withValues(alpha: 0.09),
+                                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                    Text("CATEGORÍA",
+                                        style: TextStyle(fontFamily: AppTypography.body, fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: AppColors.scorifyTextFaint)),
+                                    const SizedBox(height: 3),
+                                    Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                                      Expanded(
+                                        child: Text(g.key,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(fontFamily: AppTypography.display, fontSize: 17.5, fontWeight: FontWeight.w800, height: 1.2, color: AppColors.scorifyInk)),
+                                      ),
+                                      // Precio a la derecha, como dato del grupo.
+                                      if (prices.length == 1) ...[
+                                        const SizedBox(width: 10),
+                                        Text(prices.first > 0 ? _price(prices.first) : "Gratis",
+                                            style: TextStyle(fontFamily: AppTypography.body, fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.scorifyTextMuted)),
+                                      ],
+                                    ]),
                                   ]),
                                 ),
-                                // El precio como dato bajo el nombre (a la derecha se
-                                // confundía con el estado "No disponible" de las filas).
-                                if (prices.length == 1)
-                                  Padding(
-                                    padding: const EdgeInsets.fromLTRB(30, 0, 16, 12),
-                                    child: Row(children: [
-                                      Icon(Icons.confirmation_number_outlined, size: 14, color: AppColors.scorifyTextMuted),
-                                      const SizedBox(width: 5),
-                                      Text(prices.first > 0 ? "Inscripción ${_price(prices.first)}" : "Inscripción gratis",
-                                          style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.scorifyTextMuted)),
-                                    ]),
-                                ),
                                 for (var i = 0; i < g.value.length; i++) ...[
-                                  Divider(height: 1, thickness: 1, color: AppColors.scorifyHairline),
-                                  _catRow(g.value[i], multiDay, prices.length > 1),
+                                  if (i > 0) Divider(height: 1, thickness: 1, indent: 28, color: AppColors.scorifyHairline),
+                                  Padding(padding: const EdgeInsets.only(left: 12), child: _catRow(g.value[i], multiDay, prices.length > 1)),
                                 ],
                               ]),
                             );
-                          }),
+                          })),
                           const SizedBox(height: 12),
                         ],
-                    ],
+                    ]),
                   ),
                 ),
         ),
       ),
     );
   }
+}
+
+/// Marca un bloque que va de borde a borde (sin el margen de la página).
+class _FullBleed extends StatelessWidget {
+  final Widget child;
+  const _FullBleed(this.child);
+  @override
+  Widget build(BuildContext context) => child;
 }
 
 /// Abre WhatsApp con el organizador (número chileno sin +56 se completa).
@@ -767,7 +784,7 @@ class _HeroCard extends StatelessWidget {
         : allFinished
             ? ("Finalizado", AppColors.scorifySurface2, AppColors.scorifyTextMuted)
             : started
-                ? ("En juego", AppColors.scorifyButterfly, AppColors.scorifyOnButterfly)
+                ? ("En juego", AppColors.scorifyLive, AppColors.scorifyOnLive)
                 : anyOpen
                     ? ("Inscripciones abiertas", AppColors.scorifyMint, AppColors.scorifyOnMint)
                     : ("Inscripciones cerradas", AppColors.scorifyPending, AppColors.scorifyOnMint);
@@ -1081,8 +1098,8 @@ class _CategoryCardState extends State<_CategoryCard> {
       "enrollment" when closedByOrganizer => ("Inscripciones cerradas", AppColors.scorifyPending),
       "enrollment" => ("Inscripciones", AppColors.scorifyMint),
       "groups" when lateOpen => ("Grupos · inscripciones abiertas", AppColors.scorifyMint),
-      "groups" => ("Fase de grupos", AppColors.scorifyButterfly),
-      "bracket" => ("Llave", AppColors.scorifyPending),
+      "groups" => ("Fase de grupos", AppColors.scorifyLive),
+      "bracket" => ("Llave", AppColors.scorifyLive),
       "finished" => ("Finalizada", AppColors.scorifyTextMuted),
       _ => (c.phase, AppColors.scorifyTextMuted),
     };
@@ -1730,8 +1747,8 @@ class _FollowCardState extends State<_FollowCard> {
     "enrollment" when closedByOrganizer => ("Inscripción cerrada", AppColors.scorifyPending),
     "enrollment" => ("Inscripciones", AppColors.scorifyMint),
     "groups" when lateOpen => ("Grupos · abierta", AppColors.scorifyMint),
-    "groups" => ("Grupos", AppColors.scorifyButterfly),
-    "bracket" => ("Llave", AppColors.scorifyPending),
+    "groups" => ("Grupos", AppColors.scorifyLive),
+    "bracket" => ("Llave", AppColors.scorifyLive),
     "finished" => ("Finalizada", AppColors.scorifyTextMuted),
     _ => (c.phase, AppColors.scorifyTextMuted),
   };
@@ -1840,54 +1857,14 @@ class _CategoryFilterBar extends StatelessWidget {
   final ValueChanged<String> onChanged;
   const _CategoryFilterBar({required this.value, required this.onChanged});
 
+  // Pestañas planas (texto + raya celeste), como el resto de los filtros.
   @override
   Widget build(BuildContext context) {
-    const opts = {"all": "Todas", "female": "Damas", "male": "Varones", "open": "Abiertas"};
-    return Container(
-      decoration: BoxDecoration(color: AppColors.scorifyCardFill, border: Border.all(color: AppColors.scorifyHairline), borderRadius: BorderRadius.circular(Panel.radius), boxShadow: lightCardShadow),
-      child: Row(
-        children: [
-          for (final e in opts.entries) ...[
-            if (e.key != "all") Container(width: 1, height: 20, color: AppColors.scorifyHairline),
-            Expanded(
-              child: InkWell(
-                onTap: () => onChanged(e.key),
-                child: Container(
-                  height: 40,
-                  color: value == e.key ? AppColors.scorifySelected : Colors.transparent,
-                  child: Stack(
-                    children: [
-                      Center(
-                        child: Text(
-                          e.value,
-                          style: TextStyle(
-                            fontFamily: AppTypography.body,
-                            fontSize: 13,
-                            fontWeight: value == e.key ? FontWeight.w700 : FontWeight.w600,
-                            color: value == e.key ? AppColors.scorifyInk : AppColors.scorifyTextMuted,
-                          ),
-                        ),
-                      ),
-                      if (value == e.key)
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: 0,
-                          child: Container(
-                            height: 2,
-                            decoration: BoxDecoration(
-                              color: AppColors.scorifyMint,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
+    const keys = ["all", "female", "male", "open"];
+    return FlatTabs(
+      labels: const ["Todas", "Damas", "Varones", "Abiertas"],
+      selected: keys.indexOf(value).clamp(0, 3),
+      onTap: (i) => onChanged(keys[i]),
     );
   }
 }

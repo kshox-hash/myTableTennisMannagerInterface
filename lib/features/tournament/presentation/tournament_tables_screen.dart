@@ -2,6 +2,7 @@ import "package:myttmi/core/ui/panel_style.dart";
 import "package:myttmi/core/ui/category_filter.dart";
 import "package:myttmi/core/ui/section_card.dart";
 import "package:flutter/material.dart";
+import "package:myttmi/core/api/api_http.dart";
 import "package:myttmi/core/storage/session_storage.dart";
 import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/constants/app_typography.dart";
@@ -44,7 +45,9 @@ class _TournamentTablesScreenState extends State<TournamentTablesScreen> {
     SessionStorage().getUserId().then((id) {
       if (mounted) setState(() => _myUserId = id);
     });
-    _load();
+    _future = InstantLoad.run(() => _api.getTablesQueue(widget.tournamentId), (d) {
+      if (mounted) setState(() => _future = Future.value(d));
+    });
   }
 
   void _load() {
@@ -317,7 +320,7 @@ class _MyTurnCard extends StatelessWidget {
     final ahead = queueIndex;
 
     final (Color bg, Color fg, String big, String bigLabel, String title) = onTable != null
-        ? (AppColors.scorifyButterfly, AppColors.scorifyOnButterfly, "${onTable.tableNumber}", "Mesa",
+        ? (AppColors.scorifyLive, AppColors.scorifyOnLive, "${onTable.tableNumber}", "Mesa",
             match.calledOutOfOrder ? "¡Tu partido se adelantó! Ve a la mesa ${onTable.tableNumber}" : "¡Te toca! Ve a la mesa ${onTable.tableNumber}")
         : ahead == 0
             ? (AppColors.scorifyMint, AppColors.scorifyOnMint, "1°", "en la cola", "¡Eres el próximo!")

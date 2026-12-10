@@ -78,14 +78,13 @@ class FilterDropdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Plano (estilo lista): sin caja redondeada, solo ícono, texto y ▾.
     return Material(
-      color: AppColors.scorifySurface2,
-      borderRadius: BorderRadius.circular(Panel.radius),
+      color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(Panel.radius),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 9),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -98,11 +97,11 @@ class FilterDropdown extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontFamily: AppTypography.body, fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.scorifyText),
+                  style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.scorifyInk),
                 ),
               ),
               const SizedBox(width: 4),
-              Icon(Icons.expand_more_rounded, size: 18, color: AppColors.scorifyTextMuted),
+              Icon(Icons.expand_more_rounded, size: 20, color: AppColors.scorifyMint),
             ],
           ),
         ),

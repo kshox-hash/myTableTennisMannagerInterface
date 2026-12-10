@@ -1,4 +1,6 @@
+import "package:myttmi/core/ui/edge_to_edge.dart";
 import "package:myttmi/features/shell/app_shell.dart";
+import "package:myttmi/features/home/widget/ef_nav_bar.dart";
 import "package:flutter/material.dart";
 import "package:myttmi/core/ui/stagger_in.dart";
 import "package:myttmi/core/constants/app_colors.dart";
@@ -90,17 +92,19 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Widget build(BuildContext context) {
     if (widget.embedded) {
       return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: ScrollingHeaderPage(header: const [SizedBox(height: 14)], body: _body()),
+        padding: EdgeInsets.zero,
+        child: ScrollingHeaderPage(sidePadding: 16, header: const [SizedBox(height: 14)], body: _body()),
       );
     }
     return Scaffold(
       backgroundColor: AppColors.scorifyBg,
       body: PrismBackground(
         child: SafeArea(
+          bottom: false,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: EdgeInsets.zero,
             child: ScrollingHeaderPage(
+              sidePadding: 16,
               header: const [SizedBox(height: 16), TopHeader(title: "Historial"), SizedBox(height: 14)],
               body: _body(),
             ),
@@ -146,9 +150,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
       onRefresh: _refresh,
       child: NotificationListener<ScrollNotification>(
         onNotification: _onScroll,
-        child: ListView(
+        // Meses de borde a borde (estilo lista).
+        child: BleedClip(child: ListView(
+        clipBehavior: Clip.none,
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.only(bottom: 16),
+        padding: EdgeInsets.only(bottom: EFBottomNav.scrollBottom(context)),
         children: staggerChildren([
           // Resumen: datos neutros en blanco; verde solo ganados, rojo perdidos.
           if (st != null) ...[
@@ -163,7 +169,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             ),
             const SizedBox(height: 16),
           ],
-          ...matchesByMonth(context, _items, _myId),
+          ...matchesByMonth(context, _items, _myId, flat: true),
           if (_loading)
             Padding(
               padding: EdgeInsets.symmetric(vertical: 16),
@@ -172,7 +178,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           else if (_error != null)
             TextButton(onPressed: _loadMore, child: const Text("No se pudieron cargar más. Reintentar")),
         ]),
-        ),
+        )),
       ),
     );
   }

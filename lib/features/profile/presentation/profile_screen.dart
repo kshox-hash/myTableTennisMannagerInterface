@@ -1,3 +1,5 @@
+import "package:myttmi/features/home/widget/ef_nav_bar.dart";
+import "package:myttmi/core/ui/edge_to_edge.dart";
 import "package:myttmi/core/ui/verified_badge.dart";
 import "package:myttmi/features/shell/app_shell.dart";
 import "package:myttmi/core/ui/panel_style.dart";
@@ -6,7 +8,6 @@ import "package:myttmi/core/helpers/friendly_error.dart";
 import "package:myttmi/core/ui/section_card.dart";
 import "package:myttmi/core/ui/app_button.dart";
 import "package:flutter/material.dart";
-import "package:myttmi/core/ui/card_border.dart";
 import "package:myttmi/core/ui/user_avatar.dart";
 import "package:myttmi/core/ui/app_toast.dart";
 import "package:myttmi/core/constants/app_colors.dart";
@@ -14,7 +15,6 @@ import "package:myttmi/core/ui/confirm_dialog.dart";
 import "package:myttmi/core/constants/app_typography.dart";
 import "package:myttmi/core/storage/session_storage.dart";
 import "package:myttmi/core/ui/achievement_row.dart";
-import "package:myttmi/core/ui/glass_card.dart";
 import "package:myttmi/core/ui/list_states.dart";
 import "package:myttmi/core/ui/pill_button.dart";
 import "package:myttmi/core/ui/prism_background.dart";
@@ -232,10 +232,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Scaffold(
       backgroundColor: AppColors.scorifyBg,
       body: PrismBackground(
+        // Sin margen abajo: la barra de navegación flota sobre la lista.
         child: SafeArea(
+          bottom: false,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: EdgeInsets.zero,
             child: ScrollingHeaderPage(
+              sidePadding: 16,
               header: [
                 const SizedBox(height: 16),
               ],
@@ -258,112 +261,134 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       final p = snap.data!;
 
                       if (_editing) {
-                        return ListView(
-                          padding: const EdgeInsets.only(bottom: 24),
-                          children: staggerChildren([
-                            GlassCard(
-                              padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Row(
-                                    children: [
-                                      UserAvatar(userId: p.idUser, url: p.avatarUrl, size: 44),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text("Editar perfil",
-                                                style: TextStyle(fontFamily: AppTypography.body, fontSize: 18, fontWeight: FontWeight.w600, color: AppColors.scorifyText)),
-                                            SizedBox(height: 2),
-                                            Text("Así te verán los organizadores y rivales.",
-                                                style: TextStyle(fontFamily: AppTypography.body, fontSize: 12, fontWeight: FontWeight.w400, color: AppColors.scorifyTextMuted)),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 20),
-                                  Row(
-                                    children: [
-                                      Expanded(child: _FormField(label: "Nombre", child: _textInput(_firstNameCtrl, Icons.badge_rounded))),
-                                      const SizedBox(width: 10),
-                                      Expanded(child: _FormField(label: "Apellido", child: _textInput(_lastNameCtrl, null))),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 14),
-                                  _FormField(
-                                    label: "Fecha de nacimiento",
-                                    child: InkWell(
-                                      borderRadius: BorderRadius.circular(Panel.radius),
-                                      onTap: _pickBirthDate,
-                                      child: InputDecorator(
-                                        decoration: _inputDeco(Icons.cake_rounded).copyWith(
-                                          suffixIcon: Icon(Icons.calendar_month_rounded, color: AppColors.scorifyMint, size: 20),
-                                        ),
-                                        child: Text(_formatBirthDate(_birthDate), style: AppTypography.bodyText),
+                        // Estilo lista: sin tarjeta, de borde a borde, con dos
+                        // secciones con banda celeste (como "Mis datos").
+                        return BleedClip(
+                          child: ListView(
+                            clipBehavior: Clip.none,
+                            padding: EdgeInsets.only(bottom: EFBottomNav.scrollBottom(context)),
+                            children: staggerChildren([
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(0, 4, 0, 18),
+                                child: Row(
+                                  children: [
+                                    UserAvatar(userId: p.idUser, url: p.avatarUrl, size: 56),
+                                    const SizedBox(width: 14),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text("Editar perfil",
+                                              style: TextStyle(fontFamily: AppTypography.body, fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.3, color: AppColors.scorifyText)),
+                                          const SizedBox(height: 3),
+                                          Text("Así te verán los organizadores y rivales.",
+                                              style: TextStyle(fontFamily: AppTypography.body, fontSize: 13, color: AppColors.scorifyTextMuted)),
+                                        ],
                                       ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 14),
-                                  _FormField(
-                                    label: "Género",
-                                    child: DropdownButtonFormField<String>(
-                                      initialValue: _gender,
-                                      isExpanded: true,
-                                      dropdownColor: AppColors.scorifySurface2,
-                                      borderRadius: BorderRadius.circular(Panel.radius),
-                                      icon: Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.scorifyTextMuted),
-                                      style: AppTypography.bodyText,
-                                      decoration: _inputDeco(Icons.wc_rounded),
-                                      items: const [
-                                        DropdownMenuItem(value: "male", child: Text("Masculino")),
-                                        DropdownMenuItem(value: "female", child: Text("Femenino")),
-                                        DropdownMenuItem(value: "other", child: Text("Otro")),
+                                  ],
+                                ),
+                              ),
+                              SectionCard(
+                                flat: true,
+                                title: "Datos personales",
+                                icon: Icons.person_rounded,
+                                padding: const EdgeInsets.fromLTRB(16, 14, 16, 22),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(child: _FormField(label: "Nombre", child: _textInput(_firstNameCtrl, Icons.badge_rounded))),
+                                        const SizedBox(width: 10),
+                                        Expanded(child: _FormField(label: "Apellido", child: _textInput(_lastNameCtrl, null))),
                                       ],
-                                      onChanged: (v) => setState(() => _gender = v),
+                                    ),
+                                    const SizedBox(height: 14),
+                                    _FormField(
+                                      label: "Fecha de nacimiento",
+                                      child: InkWell(
+                                        borderRadius: BorderRadius.circular(Panel.radius),
+                                        onTap: _pickBirthDate,
+                                        child: InputDecorator(
+                                          decoration: _inputDeco(Icons.cake_rounded).copyWith(
+                                            suffixIcon: Icon(Icons.calendar_month_rounded, color: AppColors.scorifyMint, size: 20),
+                                          ),
+                                          child: Text(_formatBirthDate(_birthDate), style: AppTypography.bodyText),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 14),
+                                    _FormField(
+                                      label: "Género",
+                                      child: DropdownButtonFormField<String>(
+                                        initialValue: _gender,
+                                        isExpanded: true,
+                                        dropdownColor: AppColors.scorifySurface2,
+                                        borderRadius: BorderRadius.circular(Panel.radius),
+                                        icon: Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.scorifyTextMuted),
+                                        style: AppTypography.bodyText,
+                                        decoration: _inputDeco(Icons.wc_rounded),
+                                        items: const [
+                                          DropdownMenuItem(value: "male", child: Text("Masculino")),
+                                          DropdownMenuItem(value: "female", child: Text("Femenino")),
+                                          DropdownMenuItem(value: "other", child: Text("Otro")),
+                                        ],
+                                        onChanged: (v) => setState(() => _gender = v),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 14),
+                                    _FormField(label: "País", child: _textInput(_countryCtrl, Icons.public_rounded)),
+                                  ],
+                                ),
+                              ),
+                              SectionCard(
+                                flat: true,
+                                title: "Mi juego",
+                                icon: Icons.sports_tennis_rounded,
+                                padding: const EdgeInsets.fromLTRB(16, 14, 16, 22),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    _FormField(label: "Mano", child: _choice(_hand, UserProfile.handLabels, Icons.back_hand_outlined, (v) => setState(() => _hand = v))),
+                                    const SizedBox(height: 14),
+                                    _FormField(label: "Goma del derecho", child: _choice(_foreRubber, UserProfile.rubberLabels, Icons.sports_tennis_rounded, (v) => setState(() => _foreRubber = v))),
+                                    const SizedBox(height: 14),
+                                    _FormField(label: "Goma del revés", child: _choice(_backRubber, UserProfile.rubberLabels, Icons.sports_tennis_rounded, (v) => setState(() => _backRubber = v))),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: AppButton.outline(
+                                      label: "Cancelar",
+                                      onPressed: _saving ? null : () => setState(() => _editing = false),
                                     ),
                                   ),
-                                  const SizedBox(height: 14),
-                                  _FormField(label: "Mano", child: _choice(_hand, UserProfile.handLabels, Icons.back_hand_outlined, (v) => setState(() => _hand = v))),
-                                  const SizedBox(height: 14),
-                                  _FormField(label: "Goma del derecho", child: _choice(_foreRubber, UserProfile.rubberLabels, Icons.sports_tennis_rounded, (v) => setState(() => _foreRubber = v))),
-                                  const SizedBox(height: 14),
-                                  _FormField(label: "Goma del revés", child: _choice(_backRubber, UserProfile.rubberLabels, Icons.sports_tennis_rounded, (v) => setState(() => _backRubber = v))),
-                                  const SizedBox(height: 14),
-                                  _FormField(label: "País", child: _textInput(_countryCtrl, Icons.public_rounded)),
-                                  const SizedBox(height: 20),
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: AppButton.outline(
-                                          label: "Cancelar",
-                                          onPressed: _saving ? null : () => setState(() => _editing = false),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: AppButton(
-                                          label: "Guardar",
-                                          onPressed: _saving ? null : _save,
-                                          loading: _saving,
-                                        ),
-                                      ),
-                                    ],
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: AppButton(
+                                      label: "Guardar",
+                                      onPressed: _saving ? null : _save,
+                                      loading: _saving,
+                                    ),
                                   ),
                                 ],
                               ),
-                            ),
-                          ]),
+                            ]),
+                          ),
                         );
                       }
 
                       return RefreshIndicator(
                         color: AppColors.scorifyMint,
                         onRefresh: _refresh,
-                        child: ListView(
-                          padding: const EdgeInsets.only(bottom: 24),
+                        // Secciones de borde a borde (estilo lista).
+                        child: BleedClip(child: ListView(
+                          clipBehavior: Clip.none,
+                          padding: EdgeInsets.only(bottom: EFBottomNav.scrollBottom(context)),
                           children: [
                             FutureBuilder<PlayerStats>(
                               future: statsFuture,
@@ -402,7 +427,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               const SizedBox(height: 14),
                               FutureBuilder<List<PlayerAchievement>>(
                                 future: achievementsFuture,
-                                builder: (context, aSnap) => AchievementsCard(achievements: aSnap.data ?? [], showEmpty: aSnap.connectionState == ConnectionState.done, shareAs: p.displayName),
+                                builder: (context, aSnap) => AchievementsCard(flat: true, achievements: aSnap.data ?? [], showEmpty: aSnap.connectionState == ConnectionState.done, shareAs: p.displayName),
                               ),
                             ],
                             const SizedBox(height: 14),
@@ -417,7 +442,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   style: TextStyle(fontFamily: AppTypography.body, fontSize: 12.5, color: AppColors.scorifyTextMuted)),
                             ),
                           ],
-                        ),
+                        )),
                       );
                     },
                   ),
@@ -554,6 +579,7 @@ class _ClubSectionState extends State<_ClubSection> {
   @override
   Widget build(BuildContext context) {
     return SectionCard(
+      flat: true,
       title: "Mi club",
       icon: Icons.shield_rounded,
       child: Column(
@@ -823,6 +849,7 @@ class _DuesCardState extends State<_DuesCard> {
     if (!_loaded || d == null) return const SizedBox.shrink();
     final last = d.lastPayment;
     return SectionCard(
+      flat: true,
       title: "Cuotas del club",
       icon: Icons.payments_rounded,
       onTap: last != null ? () => _openHistory(d) : null,
@@ -891,9 +918,8 @@ class _ProfileHero extends StatelessWidget {
         );
     Widget divider() => Container(width: 1, height: 34, color: AppColors.scorifyHairline);
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
-      decoration: BoxDecoration(color: AppColors.scorifyCardFill, border: Border.all(color: AppColors.scorifyCardBorder), borderRadius: BorderRadius.circular(Panel.radius), boxShadow: lightCardShadow),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 4, 0, 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Container(
@@ -952,26 +978,27 @@ class _MyData extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-      decoration: BoxDecoration(color: AppColors.scorifyCardFill, border: Border.all(color: AppColors.scorifyCardBorder), borderRadius: BorderRadius.circular(Panel.radius), boxShadow: lightCardShadow),
+    return EdgeToEdge(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Expanded(
-            child: Text("Mis datos",
-                style: TextStyle(fontFamily: AppTypography.display, fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.scorifyText)),
-          ),
-          TextButton.icon(
-            onPressed: onEdit,
-            icon: Icon(Icons.edit_outlined, size: 16, color: AppColors.scorifyTextMuted),
-            label: Text("Editar", style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.scorifyTextMuted)),
-          ),
-        ]),
-        const SizedBox(height: 4),
+        Container(
+          color: AppColors.scorifyMint.withValues(alpha: 0.09),
+          padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
+          child: Row(children: [
+            Expanded(
+              child: Text("Mis datos",
+                  style: TextStyle(fontFamily: AppTypography.display, fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.scorifyInk)),
+            ),
+            TextButton.icon(
+              onPressed: onEdit,
+              icon: Icon(Icons.edit_outlined, size: 16, color: AppColors.scorifyMint),
+              label: Text("Editar", style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.scorifyMint)),
+            ),
+          ]),
+        ),
         for (var i = 0; i < rows.length; i++) ...[
-          if (i > 0) Divider(height: 1, thickness: 1, color: AppColors.scorifyHairline),
+          if (i > 0) Divider(height: 1, thickness: 1, indent: 16, endIndent: 16, color: AppColors.scorifyHairline),
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 13),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
             child: Row(children: [
               Text(rows[i].$1, style: TextStyle(fontFamily: AppTypography.body, fontSize: 14.5, color: AppColors.scorifyTextMuted)),
               const SizedBox(width: 12),

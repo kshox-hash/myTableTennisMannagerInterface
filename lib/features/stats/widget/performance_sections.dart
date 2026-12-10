@@ -169,6 +169,7 @@ class InsightsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = _analyze();
     return SectionCard(
+      flat: true,
       title: "Tu análisis",
       icon: Icons.insights_rounded,
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
@@ -243,6 +244,7 @@ class PerformanceTable extends StatelessWidget {
     var sec = 0;
     final head = _t(11, w: FontWeight.w800, c: AppColors.scorifyTextMuted);
     return SectionCard(
+      flat: true,
       title: "Tu rendimiento",
       icon: Icons.table_chart_rounded,
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),

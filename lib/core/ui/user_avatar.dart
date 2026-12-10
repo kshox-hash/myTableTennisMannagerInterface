@@ -1,5 +1,6 @@
 import "package:myttmi/core/ui/avatar_cache.dart";
 import "package:myttmi/core/helpers/image_url.dart";
+import "package:cached_network_image/cached_network_image.dart";
 import "package:flutter/material.dart";
 import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/ui/identicon.dart";
@@ -32,14 +33,18 @@ class UserAvatar extends StatelessWidget {
     return ClipOval(
       child: u == null
           ? fallback
-          : Image.network(
-              u,
+          // Guardada en el teléfono: al volver a abrir la app no se descarga
+          // de nuevo (Image.network solo la recordaba mientras estaba abierta).
+          : CachedNetworkImage(
+              imageUrl: u,
               width: size,
               height: size,
-              cacheWidth: px,
+              memCacheWidth: px,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => fallback,
-              loadingBuilder: (context, child, progress) => progress == null ? child : fallback,
+              fadeInDuration: Duration.zero,
+              fadeOutDuration: Duration.zero,
+              placeholder: (_, __) => fallback,
+              errorWidget: (_, __, ___) => fallback,
             ),
     );
   }

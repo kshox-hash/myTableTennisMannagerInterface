@@ -66,9 +66,15 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
 
   Future<void> _loadAll() async {
     final favs = FavoriteMatches.items.value;
-    await Future.wait(favs.map((f) async {
+    // Todos los guardados en una sola consulta (antes: una por partido).
+    Map<String, MatchDetail>? all;
+    try {
+      all = await _api.getMatchDetails([for (final f in favs) (f.matchType, f.matchId)]);
+    } catch (_) {}
+    for (final f in favs) {
       try {
-        final d = await _api.getMatchDetail(f.matchType, f.matchId);
+        final d = all?["${f.matchType}:${f.matchId}"];
+        if (d == null) throw Exception("sin datos");
         _data[f] = d;
         _failed.remove(f);
         final done = d.status == "played" || d.status == "walkover";
@@ -83,7 +89,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
       } catch (_) {
         _failed.add(f);
       }
-    }));
+    }
     if (mounted) setState(() => _loading = false);
   }
 
@@ -570,11 +576,14 @@ class _SavedMatchesLiveState extends State<SavedMatchesLive> {
   }
 
   Future<void> _load() async {
-    await Future.wait(_shown.map((f) async {
-      try {
-        _data[f] = await _api.getMatchDetail(f.matchType, f.matchId);
-      } catch (_) {}
-    }));
+    final shown = _shown;
+    try {
+      final all = await _api.getMatchDetails([for (final f in shown) (f.matchType, f.matchId)]);
+      for (final f in shown) {
+        final d = all["${f.matchType}:${f.matchId}"];
+        if (d != null) _data[f] = d;
+      }
+    } catch (_) {}
     if (mounted) setState(() {});
   }
 

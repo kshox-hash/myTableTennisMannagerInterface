@@ -4,6 +4,7 @@ import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/constants/app_typography.dart";
 import "package:myttmi/core/ui/card_border.dart";
 import "package:myttmi/core/ui/panel_style.dart";
+import "package:myttmi/core/ui/edge_to_edge.dart";
 
 /// Tarjeta con título: ícono y nombre de la sección en mayúsculas de color ("Sets", "ÚLTIMOS PARTIDOS"),
 /// opcionalmente con un ícono y una acción a la derecha ("Ver historial").
@@ -23,6 +24,11 @@ class SectionCard extends StatelessWidget {
   /// El contenido ocupa todo el alto que le den a la tarjeta (centrado).
   final bool fill;
 
+  /// Estilo lista: de borde a borde, sin tarjeta; el título va en una banda
+  /// celeste (como los grupos y las categorías). La lista que la contiene
+  /// debe dejar dibujar fuera (BleedClip + Clip.none).
+  final bool flat;
+
   const SectionCard({
     super.key,
     required this.title,
@@ -34,6 +40,7 @@ class SectionCard extends StatelessWidget {
     this.onTap,
     this.gradient,
     this.fill = false,
+    this.flat = false,
   });
 
   static const _radius = Panel.radius;
@@ -47,6 +54,28 @@ class SectionCard extends StatelessWidget {
     final color = titleColor ?? AppColors.scorifyTextMuted;
     final header = PanelTitleBar(title: title, icon: icon, iconColor: color, trailing: trailing);
     final body = Padding(padding: padding, child: child);
+    if (flat) {
+      return EdgeToEdge(
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  color: AppColors.scorifyMint.withValues(alpha: 0.09),
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: header,
+                ),
+                body,
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     // Tocable: se hunde apenas al presionar, como los botones.
     return PressScale(enabled: onTap != null, child: CardBorder(
       radius: _radius,

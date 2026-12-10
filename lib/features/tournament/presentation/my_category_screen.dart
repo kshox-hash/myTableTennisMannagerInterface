@@ -1,7 +1,10 @@
 import "dart:async";
+import "package:myttmi/features/home/widget/ef_nav_bar.dart";
+import "package:myttmi/core/ui/edge_to_edge.dart";
 import "package:myttmi/core/ui/motion.dart";
 import "package:myttmi/core/ui/panel_style.dart";
 import "package:myttmi/core/clubs/club_crests.dart";
+import "package:myttmi/core/api/api_http.dart";
 import "package:myttmi/core/ui/stagger_in.dart";
 import "package:myttmi/core/ui/user_avatar.dart";
 import "package:flutter/material.dart";
@@ -72,11 +75,22 @@ class _MyCategoryScreenState extends State<MyCategoryScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    // Al instante con lo último visto de esta categoría; después, lo del servidor.
+    _future = InstantLoad.run(_fetchAll, (d) {
+      if (mounted) setState(() => _future = Future.value(d));
+    });
     _liveTimer = Timer.periodic(const Duration(seconds: 4), (_) async {
       try {
         final d = await _future;
-        if (mounted && (d.view.phase == "groups" || d.view.phase == "bracket")) _load();
+        if (!mounted || (d.view.phase != "groups" && d.view.phase != "bracket")) return;
+        // Se pide en silencio y solo se redibuja si llegó algo nuevo: si el
+        // servidor contestó "no cambió" (304) en todo, la pantalla queda igual
+        // (antes se rearmaba entera cada 4 s y se notaba un tirón).
+        final mark = ApiFreshness.mark;
+        final next = await _fetchAll();
+        if (mounted && ApiFreshness.changedSince(mark)) {
+          setState(() => _future = Future.value(next));
+        }
       } catch (_) {}
     });
   }
@@ -106,7 +120,10 @@ class _MyCategoryScreenState extends State<MyCategoryScreen> {
     final view = results[0] as PlayerCategoryView;
     final showAllGroups = view.phase == "groups" && view.standings.isEmpty;
     // Mi grupo se ve igual que en la web: tabla y partidos de todos.
-    final all = showAllGroups || view.myGroupId != null ? await _api.getAllGroups(widget.tournamentId, widget.categoryId) : null;
+    // Si solo se muestra mi grupo, se pide solo ese (no los 40 de la categoría).
+    final all = showAllGroups || view.myGroupId != null
+        ? await _api.getAllGroups(widget.tournamentId, widget.categoryId, onlyGroup: showAllGroups ? null : view.myGroupId)
+        : null;
     return _CategoryData(
       view: view,
       generalStandings: results[1] as CategoryStandings,
@@ -187,9 +204,11 @@ class _MyCategoryScreenState extends State<MyCategoryScreen> {
       backgroundColor: AppColors.scorifyBg,
       body: PrismBackground(
         child: SafeArea(
+          bottom: false,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: EdgeInsets.zero,
             child: ScrollingHeaderPage(
+              sidePadding: 16,
               header: [
                 const SizedBox(height: 16),
                 TapFeedback(
@@ -221,7 +240,7 @@ class _MyCategoryScreenState extends State<MyCategoryScreen> {
                       if (label != null)
                         PanelChip(
                           label: label,
-                          color: phase == "finished" ? AppColors.scorifyMint : phase == "enrollment" ? AppColors.scorifyAccent : AppColors.scorifyMatchFill,
+                          color: phase == "finished" ? AppColors.scorifyMint : phase == "enrollment" ? AppColors.scorifyAccent : AppColors.scorifyLive,
                         ),
                     ]);
                   },
@@ -276,8 +295,10 @@ class _MyCategoryScreenState extends State<MyCategoryScreen> {
                             allMatches.isEmpty &&
                             data.allGroups.isEmpty;
 
-                        return ListView(
-                          padding: const EdgeInsets.only(bottom: 24),
+                        // Sin recorte a los lados: los grupos van de borde a borde.
+                        return BleedClip(child: ListView(
+                          clipBehavior: Clip.none,
+                          padding: EdgeInsets.only(bottom: EFBottomNav.scrollBottom(context)),
                           children: staggerChildren([
                             // Accesos directos arriba (antes "Ver llave completa"
                             // quedaba al final, después de todos los grupos y la tabla).
@@ -369,7 +390,7 @@ class _MyCategoryScreenState extends State<MyCategoryScreen> {
                                 ),
                               ),
                           ]),
-                        );
+                        ));
                       },
                     ),
                   ),
@@ -742,8 +763,8 @@ class _CategoryHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (phaseBg, phaseFg) = switch (view.phase) {
-      "groups" => (AppColors.scorifyButterfly, AppColors.scorifyOnButterfly),
-      "bracket" => (AppColors.scorifyPending, AppColors.scorifyOnButterfly),
+      "groups" => (AppColors.scorifyLive, AppColors.scorifyOnLive),
+      "bracket" => (AppColors.scorifyLive, AppColors.scorifyOnLive),
       "finished" => (AppColors.scorifySurface2, AppColors.scorifyTextMuted),
       _ => (AppColors.scorifyMint, AppColors.scorifyOnMint),
     };

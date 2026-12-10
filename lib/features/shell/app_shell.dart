@@ -322,6 +322,9 @@ class _AppShellState extends State<AppShell>
       child: Scaffold(
       key: _scaffoldKey,
       backgroundColor: AppColors.scorifyBg,
+      // La barra de abajo flota sobre el fondo (el contenido termina arriba
+      // de ella por el SafeArea del cuerpo).
+      extendBody: true,
       // Secciones en la barra de abajo; el menú (☰) queda para lo que no
       // es una sección: arbitrar, ajustes y cerrar sesión.
       // Menú como la web: tu cuenta, las secciones (la actual marcada) y Mi perfil.
@@ -331,7 +334,6 @@ class _AppShellState extends State<AppShell>
           DrawerItem(Icons.home_outlined, "Inicio", () => _switchTab(0), selected: _index == 0),
           DrawerItem(Icons.emoji_events_outlined, "Campeonatos", () => _switchTab(3), selected: _index == 3),
           DrawerItem(Icons.trending_up_rounded, "Mi juego", () => _switchTab(2), selected: _index == 2),
-          DrawerItem(Icons.person_outline_rounded, "Mi perfil", _openProfile),
         ],
         more: [
           // Modo claro / oscuro (la campana de notificaciones quedó arriba a la derecha).
@@ -341,24 +343,23 @@ class _AppShellState extends State<AppShell>
             () => AppColors.setLight(!AppColors.isLight),
           ),
           // Arbitrar a mano: escanear el QR que muestra el organizador.
-          DrawerItem(Icons.search_rounded, "Buscar jugador", () async {
-            final id = await showPlayerSearch(context);
-            if (id != null) _tabNav.currentState?.pushNamed(AppRoutes.playerProfile, arguments: {"userId": id});
-          }),
+          // Pantalla de búsqueda por nombre (antes: ventanita con el correo exacto).
+          DrawerItem(Icons.search_rounded, "Buscar jugador",
+              () => _tabNav.currentState?.push(CyberPageRoute(builder: (_) => const PlayerSearchScreen()))),
           DrawerItem(Icons.qr_code_scanner_rounded, "Arbitrar con QR",
               () => _tabNav.currentState?.push(CyberPageRoute(builder: (_) => const RefereeScanScreen()))),
         ],
         // Ajustes abajo, junto a "Cerrar sesión".
-        bottom: [DrawerItem(Icons.settings_rounded, "Ajustes", _openSettings)],
+        bottom: [DrawerItem(Icons.settings_outlined, "Ajustes", _openSettings)],
         onLogout: _logout,
       ),
       bottomNavigationBar: EFBottomNav(
         currentIndex: _navTabs.contains(_index) ? _navTabs.indexOf(_index) : 0,
         onTap: (i) => _switchTab(_navTabs[i]),
         items: const [
-          EFNavItem(label: "Inicio", icon: Icons.home_rounded),
-          EFNavItem(label: "Campeonatos", icon: Icons.emoji_events_rounded),
-          EFNavItem(label: "Mi juego", icon: Icons.trending_up_rounded),
+          EFNavItem(label: "Inicio", icon: Icons.home_outlined, activeIcon: Icons.home_rounded),
+          EFNavItem(label: "Campeonatos", icon: Icons.emoji_events_outlined, activeIcon: Icons.emoji_events_rounded),
+          EFNavItem(label: "Mi juego", icon: Icons.leaderboard_outlined, activeIcon: Icons.leaderboard_rounded),
         ],
       ),
       body: PrismBackground(
@@ -375,8 +376,12 @@ class _AppShellState extends State<AppShell>
             onNotifications: () => Navigator.of(context, rootNavigator: true).push(SidePanelRoute(child: const NotificationsScreen())),
             topInset: MediaQuery.of(context).padding.top,
           ),
+          // Sin margen abajo: el contenido sigue por detrás de la barra
+          // flotante (cada lista deja el espacio al final, ver
+          // EFBottomNav.scrollBottom).
           Expanded(child: SafeArea(
           top: false,
+          bottom: false,
           child: FadeTransition(
             opacity: _contentOpacity,
             // La pestaña que se va sube un poco al apagarse; la que entra
@@ -402,7 +407,11 @@ class _AppShellState extends State<AppShell>
                     returnTab: _returnTab,
                     openMenu: () => _scaffoldKey.currentState?.openDrawer(),
                     openProfile: _openProfile,
-                    child: Navigator(
+                    // La barra de abajo se esconde al hacer scroll en cualquier
+                    // pantalla (pestañas y las que se abren encima).
+                    child: NotificationListener<ScrollNotification>(
+                      onNotification: EFBottomNav.onScroll,
+                      child: Navigator(
                       key: _tabNav,
                       observers: [_nestedObserver],
                       onGenerateRoute: (settings) {
@@ -414,7 +423,7 @@ class _AppShellState extends State<AppShell>
                         }
                         return AppRoutes.onGenerateRoute(settings);
                       },
-                    ),
+                    )),
                   ),
                   CyberTransition.glowOverlay(_glow),
                 ],

@@ -1,4 +1,5 @@
 import "package:myttmi/core/ui/panel_style.dart";
+import "package:myttmi/features/home/widget/ef_nav_bar.dart";
 import "package:myttmi/core/ui/motion.dart";
 import "package:myttmi/core/ui/page_skeleton.dart";
 import "package:myttmi/core/ui/stagger_in.dart";
@@ -6,7 +7,6 @@ import "package:flutter/material.dart";
 import "package:myttmi/core/ui/app_toast.dart";
 import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/constants/app_typography.dart";
-import "package:myttmi/core/ui/glass_card.dart";
 import "package:myttmi/core/ui/list_states.dart";
 import "package:myttmi/core/ui/top_header.dart";
 import "package:myttmi/features/calendar/api/calendar_api.dart";
@@ -185,10 +185,12 @@ class _CalendarScreenState extends State<CalendarScreen> with TabAutoRefreshMixi
       onRefresh: () => Future.wait([_loadMonth(_focusedMonth), _loadUpcoming()]),
       child: ListView(
       physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      // Sin márgenes a los lados: los campeonatos son filas de lista de borde
+      // a borde; títulos y calendario llevan su propio margen.
+      padding: EdgeInsets.fromLTRB(0, 16, 0, EFBottomNav.scrollBottom(context)),
       children: staggerChildren([
         if (!widget.embedded) ...[
-          const TopHeader(title: "Calendario", subtitle: "Tus campeonatos inscritos, día a día.", showBack: false),
+          const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: TopHeader(title: "Calendario", subtitle: "Tus campeonatos inscritos, día a día.", showBack: false)),
           const SizedBox(height: 14),
         ],
 
@@ -197,22 +199,23 @@ class _CalendarScreenState extends State<CalendarScreen> with TabAutoRefreshMixi
           // UNA fila por campeonato con todas sus categorías (antes una fila
           // por categoría y solo las 3 primeras: con 3 categorías en un
           // campeonato, el mismo aparecía repetido y otra quedaba fuera).
-          for (final (e, cats) in _byTournament(_upcoming).take(4)) ...[
+          for (final (i, (e, cats)) in _byTournament(_upcoming).take(4).indexed) ...[
             _EventCard(
+              first: i == 0,
               event: e,
               categories: cats,
               onTap: () => _openTournament(e.tournamentId),
               onDateTap: () => _jumpTo(e.date),
             ),
-            const SizedBox(height: 10),
           ],
         ],
 
         // Solo separa del bloque de próximos campeonatos; sin ese bloque
         // repetía el título del encabezado.
         if (_upcoming.isNotEmpty) const _Section("Calendario"),
-        GlassCard(
-          padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
+        // Sin tarjeta: el calendario va suelto sobre el fondo.
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
           child: Column(
             children: [
               Row(
@@ -257,12 +260,12 @@ class _CalendarScreenState extends State<CalendarScreen> with TabAutoRefreshMixi
 
         _Section(_dayTitle(_selectedDay)),
         if (_error != null)
-          ErrorStateView(message: "No pudimos cargar tu calendario.\n$_error", onRetry: () => _loadMonth(_focusedMonth))
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: ErrorStateView(message: "No pudimos cargar tu calendario.\n$_error", onRetry: () => _loadMonth(_focusedMonth)))
         else if (_loading)
           const Padding(padding: EdgeInsets.only(top: 12), child: LoadingState())
         else if (dayItems.isEmpty)
-          GlassCard(
-            padding: const EdgeInsets.all(16),
+          _ListRow(
+            first: true,
             child: Row(
               children: [
                 Icon(Icons.event_available_rounded, color: AppColors.scorifyTextMuted, size: 20),
@@ -272,10 +275,8 @@ class _CalendarScreenState extends State<CalendarScreen> with TabAutoRefreshMixi
             ),
           )
         else
-          for (final e in dayItems) ...[
-            _EventCard(event: e, onTap: () => _openTournament(e.tournamentId)),
-            const SizedBox(height: 10),
-          ],
+          for (final (i, e) in dayItems.indexed)
+            _EventCard(first: i == 0, event: e, onTap: () => _openTournament(e.tournamentId)),
       ]),
       ),
     );
@@ -308,6 +309,30 @@ class _CalendarScreenState extends State<CalendarScreen> with TabAutoRefreshMixi
   }
 }
 
+/// Fila de lista de borde a borde (sin tarjeta), separada por una línea fina.
+class _ListRow extends StatelessWidget {
+  final bool first;
+  final VoidCallback? onTap;
+  final Widget child;
+  const _ListRow({required this.child, this.onTap, this.first = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final line = BorderSide(color: AppColors.scorifyHairline);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Ink(
+          decoration: BoxDecoration(border: Border(top: first ? line : BorderSide.none, bottom: line)),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
 class _Section extends StatelessWidget {
   final String title;
   const _Section(this.title);
@@ -315,7 +340,7 @@ class _Section extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         // Mismo título de sección que el resto de la app (mayúsculas azul hielo).
-        padding: const EdgeInsets.only(top: 24, bottom: 10),
+        padding: const EdgeInsets.fromLTRB(16, 24, 16, 10),
         child: Text(title.toUpperCase(),
             style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.3, color: AppColors.scorifySection)),
       );
@@ -346,7 +371,9 @@ class _EventCard extends StatelessWidget {
   final List<String>? categories;
   final VoidCallback onTap;
   final VoidCallback? onDateTap;
-  const _EventCard({required this.event, required this.onTap, this.onDateTap, this.categories});
+  /// La primera fila lleva también la línea de arriba.
+  final bool first;
+  const _EventCard({required this.event, required this.onTap, this.onDateTap, this.categories, this.first = false});
 
   @override
   Widget build(BuildContext context) {
@@ -367,9 +394,9 @@ class _EventCard extends StatelessWidget {
                 : null;
     final loc = (e.location ?? "").trim();
 
-    return GlassCard(
+    return _ListRow(
+      first: first,
       onTap: onTap,
-      padding: const EdgeInsets.all(14),
       child: Row(
         children: [
           TapFeedback(
@@ -422,7 +449,7 @@ class _EventCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: !e.finished && (e.inProgress || days <= 1) ? AppColors.scorifyButterfly.withValues(alpha: 0.16) : AppColors.scorifySurface2,
+                color: !e.finished && (e.inProgress || days <= 1) ? (e.inProgress ? AppColors.scorifyLive : AppColors.scorifyPending).withValues(alpha: 0.16) : AppColors.scorifySurface2,
                 borderRadius: BorderRadius.circular(Panel.radius),
               ),
               child: Text(
@@ -431,7 +458,7 @@ class _EventCard extends StatelessWidget {
                   fontFamily: AppTypography.body,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: !e.finished && (e.inProgress || days <= 1) ? AppColors.scorifyButterfly : AppColors.scorifyTextMuted,
+                  color: !e.finished && (e.inProgress || days <= 1) ? (e.inProgress ? AppColors.scorifyLive : AppColors.scorifyPending) : AppColors.scorifyTextMuted,
                 ),
               ),
             ),
@@ -530,7 +557,7 @@ class _DayCell extends StatelessWidget {
             Container(
               width: 5,
               height: 5,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: hasItems ? AppColors.scorifyButterfly : Colors.transparent),
+              decoration: BoxDecoration(shape: BoxShape.circle, color: hasItems ? AppColors.scorifyMint : Colors.transparent),
             ),
           ],
         ),

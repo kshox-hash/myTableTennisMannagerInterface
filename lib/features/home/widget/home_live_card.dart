@@ -70,7 +70,7 @@ class _HomeLiveCardState extends State<HomeLiveCard> {
           Row(
             children: [
               Expanded(child: Text(s.categoryLabel, style: AppTypography.bodyMuted.copyWith(fontSize: 12, fontWeight: FontWeight.w600))),
-              if (s.currentRound != null) PanelChip(label: s.currentRound!, color: AppColors.scorifyButterfly, fontSize: 11),
+              if (s.currentRound != null) PanelChip(label: s.currentRound!, color: AppColors.scorifyLive, fontSize: 11),
             ],
           ),
           const SizedBox(height: 12),

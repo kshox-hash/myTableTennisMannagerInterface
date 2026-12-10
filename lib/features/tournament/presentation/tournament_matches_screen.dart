@@ -1,5 +1,7 @@
+import "package:myttmi/core/ui/flat_tabs.dart";
 import "package:myttmi/core/helpers/search_text.dart";
-import "package:myttmi/core/ui/motion.dart";
+import "package:myttmi/features/home/widget/ef_nav_bar.dart";
+import "package:myttmi/core/ui/edge_to_edge.dart";
 import "dart:async";
 import "package:myttmi/core/ui/panel_style.dart";
 import "package:myttmi/core/clubs/club_crests.dart";
@@ -10,6 +12,7 @@ import "package:myttmi/features/tournament/api/tournament_api.dart";
 import "package:myttmi/core/ui/category_filter.dart";
 import "package:myttmi/core/ui/app_button.dart";
 import "package:flutter/material.dart";
+import "package:myttmi/core/api/api_http.dart";
 import "package:myttmi/core/favorites/favorite_button.dart";
 import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/constants/app_typography.dart";
@@ -115,8 +118,13 @@ class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
   @override
   void initState() {
     super.initState();
-    TournamentApi().getTournamentById(widget.tournamentId).then((t) {
+    InstantLoad.run(() => TournamentApi().getTournamentById(widget.tournamentId), (_) {}).then((t) {
       if (!mounted) return;
+      // Los grupos se piden ya, en paralelo con los partidos (antes esperaban
+      // a que llegaran todos los partidos: un viaje más a Render).
+      for (final c in t.categories) {
+        InstantLoad.background(() => _api.getAllGroups(widget.tournamentId, c.idCategory)).ignore();
+      }
       final opts = categoryOptions(t.categories);
       setState(() {
         _rankingLevel = t.rankingLevel;
@@ -136,11 +144,19 @@ class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
       _ => _ViewMode.groups,
     };
     _liveTimer = Timer.periodic(const Duration(seconds: 4), (_) {
-      if (mounted && _anyPlaying) _load();
+      if (mounted && _anyPlaying) _refreshQuietly();
     });
     // Una sola pedida de todos los partidos al abrir (antes eran dos: una
     // para los escudos/llave y otra para la vista).
-    _future = _api.getAllTournamentMatches(widget.tournamentId);
+    // Al instante con lo último visto de este torneo; después, lo del servidor.
+    _future = InstantLoad.run(() => _api.getAllTournamentMatches(widget.tournamentId), (all) {
+      if (mounted) {
+        setState(() {
+          _future = Future.value(all);
+          _allMatches = all;
+        });
+      }
+    });
     _future.then((all) {
       // Escudos de los clubes de cada categoría (grupos y llave).
       for (final c in {for (final m in all) m.idCategory}) {
@@ -180,6 +196,27 @@ class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
     }).catchError((_) {});
   }
 
+  /// Actualización en vivo (cada 4 s): se pide en silencio y solo se
+  /// redibuja si el servidor mandó algo nuevo (si todo vino "no cambió",
+  /// la pantalla queda igual: antes se rearmaba entera en cada vuelta).
+  bool _refreshing = false;
+  Future<void> _refreshQuietly() async {
+    if (_refreshing) return;
+    _refreshing = true;
+    try {
+      final mark = ApiFreshness.mark;
+      final all = await _api.getAllTournamentMatches(widget.tournamentId);
+      if (!mounted || !ApiFreshness.changedSince(mark)) return;
+      setState(() {
+        _future = Future.value(all);
+        _allMatches = all;
+      });
+    } catch (_) {
+    } finally {
+      _refreshing = false;
+    }
+  }
+
   /// Categoría sin grupos pero con llave (la Plata, o una de llave directa):
   /// se abre en Llaves en vez de mostrar Grupos vacío.
   void _autoMode() {
@@ -196,11 +233,13 @@ class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
     final rounds = {for (final m in ms) if (m.matchType == "bracket") "${m.idCategory}|${m.round}"}.length;
     if (groups == 0 || rounds == 0) return const [];
     return [
-      const SizedBox(height: 14),
-      Wrap(spacing: 6, children: [
-        _Pill(label: "Grupos", count: groups, selected: _mode == _ViewMode.groups, onTap: () => _setMode(_ViewMode.groups)),
-        _Pill(label: "Llaves", count: rounds, selected: _mode == _ViewMode.bracket, onTap: () => _setMode(_ViewMode.bracket)),
-      ]),
+      const SizedBox(height: 8),
+      FlatTabs(
+        labels: const ["Grupos", "Llaves"],
+        counts: [groups, rounds],
+        selected: _mode == _ViewMode.bracket ? 1 : 0,
+        onTap: (i) => _setMode(i == 1 ? _ViewMode.bracket : _ViewMode.groups),
+      ),
     ];
   }
 
@@ -221,51 +260,78 @@ class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
       backgroundColor: AppColors.scorifyBg,
       body: PrismBackground(
         child: SafeArea(
+          bottom: false,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: EdgeInsets.zero,
             child: ScrollingHeaderPage(
+              sidePadding: 16,
               header: [
-                const SizedBox(height: 16),
-                // Como la web: "‹ Volver" en píldora y el título "Partidos".
+                const SizedBox(height: 8),
+                // Menos amontonado: volver, título e íconos en UNA línea (antes
+                // eran botones grandes arriba y el título abajo).
                 Row(children: [
-                  TapFeedback(
-                    onTap: () => Navigator.maybePop(context),
-                    child: _HeaderButton(icon: Icons.arrow_back_rounded, label: "Volver"),
+                  IconButton(
+                    tooltip: "Volver",
+                    onPressed: () => Navigator.maybePop(context),
+                    icon: Icon(Icons.arrow_back_rounded, color: AppColors.scorifyText),
                   ),
-                  const Spacer(),
-                  TapFeedback(onTap: _share, child: _HeaderButton(icon: Icons.share_outlined, label: "Compartir")),
-                  const SizedBox(width: 8),
-                  // Jugadores inscritos (antes era un botón en cada fila de categoría).
-                  TapFeedback(
-                    onTap: () => Navigator.pushNamed(context, AppRoutes.tournamentPlayers, arguments: {
+                  const SizedBox(width: 2),
+                  Expanded(
+                    child: Text(_title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.h1.copyWith(fontSize: 19, height: 1.2)),
+                  ),
+                  IconButton(
+                    tooltip: "Compartir",
+                    onPressed: _share,
+                    icon: Icon(Icons.share_outlined, color: AppColors.scorifyTextMuted, size: 22),
+                  ),
+                  // Jugadores inscritos.
+                  IconButton(
+                    tooltip: "Inscritos",
+                    onPressed: () => Navigator.pushNamed(context, AppRoutes.tournamentPlayers, arguments: {
                       "tournamentId": widget.tournamentId,
                       "tournamentName": widget.tournamentName,
                     }),
-                    child: _HeaderButton(icon: Icons.people_alt_rounded, label: "", accent: true),
+                    icon: Icon(Icons.people_alt_rounded, color: AppColors.scorifyMint, size: 22),
                   ),
                 ]),
-                const SizedBox(height: 14),
-                Text(_title, style: AppTypography.h1.copyWith(fontSize: 21)),
-                const SizedBox(height: 14),
-                Wrap(spacing: 6, runSpacing: 6, children: [
-                  for (final (i, l) in const ["Todos", "Programados", "Finalizados"].indexed)
-                    _Pill(label: l, selected: _status == i, onTap: () => setState(() => _status = i)),
-                ]),
-                const SizedBox(height: 12),
-                TextField(
-                  onChanged: (v) => setState(() => _q = v),
-                  style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, color: AppColors.scorifyText),
-                  decoration: InputDecoration(
-                    hintText: "Buscar jugador...",
-                    hintStyle: TextStyle(fontFamily: AppTypography.body, fontSize: 14, color: AppColors.scorifyTextMuted),
-                    filled: true,
-                    fillColor: AppColors.scorifySurface2,
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    enabledBorder: OutlineInputBorder(borderSide: BorderSide.none, borderRadius: BorderRadius.circular(6)),
-                    focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppColors.scorifyMint, width: 2), borderRadius: BorderRadius.circular(6)),
+                const SizedBox(height: 10),
+                // Buscador y, al lado, qué partidos mostrar (antes una fila aparte).
+                Row(children: [
+                  Expanded(
+                    child: TextField(
+                      onChanged: (v) => setState(() => _q = v),
+                      style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, color: AppColors.scorifyText),
+                      decoration: InputDecoration(
+                        hintText: "Buscar jugador...",
+                        hintStyle: TextStyle(fontFamily: AppTypography.body, fontSize: 14, color: AppColors.scorifyTextMuted),
+                        prefixIcon: Icon(Icons.search_rounded, color: AppColors.scorifyTextMuted, size: 20),
+                        filled: true,
+                        fillColor: AppColors.scorifySurface2,
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        enabledBorder: OutlineInputBorder(borderSide: BorderSide.none, borderRadius: BorderRadius.circular(6)),
+                        focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppColors.scorifyMint, width: 2), borderRadius: BorderRadius.circular(6)),
+                      ),
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 10),
+                  // Mismo fondo y alto que el buscador: se ven como un par.
+                  _StatusButton(
+                    label: const ["Todos", "Programados", "Finalizados"][_status],
+                    onTap: () async {
+                      final picked = await showOptionsSheet<int>(
+                        context,
+                        title: "Mostrar partidos",
+                        options: [for (final (i, l) in const ["Todos", "Programados", "Finalizados"].indexed) (value: i, label: l)],
+                        selected: _status,
+                      );
+                      if (picked != null) setState(() => _status = picked.value);
+                    },
+                  ),
+                ]),
                 // Una sola línea de filtros: categoría a la izquierda y, en la
                 // lista de partidos, el estado a la derecha (antes eran dos
                 // filas de chips y se veía amontonado).
@@ -281,7 +347,7 @@ class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
                   ),
                 ],
                 ..._tabs(),
-                const SizedBox(height: 14),
+                const SizedBox(height: 10),
               ],
               // Se espera a saber la categoría: si no, Grupos pedía primero los
               // grupos de TODAS las categorías y después otra vez los de una.
@@ -569,7 +635,9 @@ class _GroupsByCategoryState extends State<_GroupsByCategory> {
   @override
   void initState() {
     super.initState();
-    _future = _fetchAll();
+    _future = InstantLoad.run(_fetchAll, (d) {
+      if (mounted) setState(() => _future = Future.value(d));
+    });
   }
 
   @override
@@ -660,11 +728,14 @@ class _GroupsByCategoryState extends State<_GroupsByCategory> {
             final multiCat = byCat.where((c) => c.$2.isNotEmpty).length > 1;
             // Lista perezosa: solo se dibujan los grupos que están en pantalla.
             final items = <Widget Function()>[];
+            // Atajos de la barra de grupos: (nombre, posición en la lista).
+            final jumps = <(String, int)>[];
             if (widget.status == 0) {
               for (final (cat, gs) in byCat) {
                 if (gs.isEmpty) continue;
                 if (multiCat) items.add(() => _CategoryTitle(cat.$1));
                 for (final g in gs) {
+                  jumps.add((multiCat ? "${cat.$1} · ${_groupLabel(g.groupName)}" : _groupLabel(g.groupName), items.length));
                   items.add(() => Padding(
                         padding: const EdgeInsets.only(bottom: 12),
                         child: GroupCard(
@@ -710,11 +781,16 @@ class _GroupsByCategoryState extends State<_GroupsByCategory> {
                       child: EmptyState(icon: Icons.checklist_rounded, message: "No hay partidos que coincidan con el filtro."),
                     ),
                   ])
-                : ListView.builder(
-                    padding: const EdgeInsets.only(bottom: 24),
+                // Con varios grupos: barra fija arriba para saltar entre ellos.
+                : jumps.length > 1
+                    ? _GroupJumpList(items: items, jumps: jumps)
+                // Sin recorte a los lados: los grupos van de borde a borde.
+                : BleedClip(child: ListView.builder(
+                    clipBehavior: Clip.none,
+                    padding: EdgeInsets.only(bottom: EFBottomNav.scrollBottom(context)),
                     itemCount: items.length,
                     itemBuilder: (_, i) => items[i](),
-                  );
+                  ));
           },
         );
       },
@@ -750,58 +826,197 @@ class _GroupsByCategoryState extends State<_GroupsByCategory> {
   }
 }
 
-/// Píldora de filtro o pestaña (como la web).
-class _Pill extends StatelessWidget {
+/// Botón "Todos ▾" al lado del buscador, con su mismo fondo y alto.
+class _StatusButton extends StatelessWidget {
   final String label;
-  final int? count;
-  final bool selected;
   final VoidCallback onTap;
-  const _Pill({required this.label, required this.selected, required this.onTap, this.count});
+  const _StatusButton({required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: AppColors.scorifySurface2,
+        borderRadius: BorderRadius.circular(6),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(6),
+          onTap: onTap,
+          child: Container(
+            height: 42,
+            padding: const EdgeInsets.fromLTRB(14, 0, 10, 0),
+            alignment: Alignment.center,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(label,
+                  style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.scorifyText)),
+              const SizedBox(width: 4),
+              Icon(Icons.expand_more_rounded, size: 20, color: AppColors.scorifyMint),
+            ]),
+          ),
+        ),
+      );
+}
+
+/// Lista de grupos con una barra fija arriba (Grupo 1, Grupo 2…): tocar uno
+/// lleva a ese grupo y, al hacer scroll, se marca el grupo que se está viendo.
+/// La lista sigue siendo perezosa; usa el scroll del NestedScrollView.
+class _GroupJumpList extends StatefulWidget {
+  final List<Widget Function()> items;
+  final List<(String, int)> jumps;
+  const _GroupJumpList({required this.items, required this.jumps});
+
+  @override
+  State<_GroupJumpList> createState() => _GroupJumpListState();
+}
+
+class _GroupJumpListState extends State<_GroupJumpList> {
+  final _listKey = GlobalKey();
+  late Map<int, GlobalKey> _keys;
+  int _active = 0;
+  bool _jumping = false;
+  @override
+  void initState() {
+    super.initState();
+    _makeKeys();
+  }
+
+  @override
+  void didUpdateWidget(covariant _GroupJumpList old) {
+    super.didUpdateWidget(old);
+    if (old.jumps.length != widget.jumps.length) {
+      _makeKeys();
+      if (_active >= widget.jumps.length) _active = 0;
+    }
+  }
+
+  void _makeKeys() {
+    _keys = {for (final j in widget.jumps) j.$2: GlobalKey()};
+  }
+
+  /// Distancia del grupo j al borde de arriba de la lista (null si no está dibujado).
+  double? _top(int j) {
+    final box = _keys[widget.jumps[j].$2]?.currentContext?.findRenderObject() as RenderBox?;
+    final list = _listKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || list == null || !box.attached) return null;
+    return box.localToGlobal(Offset.zero, ancestor: list).dy;
+  }
+
+  void _setActive(int j) {
+    if (j == _active) return;
+    setState(() => _active = j);
+  }
+
+  bool _onScroll(ScrollNotification n) {
+    if (n.metrics.axis != Axis.vertical) return false;
+    if (_jumping) return false;
+    // Se mide DESPUÉS de dibujar: en el momento del aviso la lista todavía
+    // está en la posición anterior (con la rueda del mouse quedaba atrasado).
+    final m = n.metrics;
+    if (!_pending) {
+      _pending = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _pending = false;
+        if (mounted && !_jumping) _detect(m);
+      });
+    }
+    return false;
+  }
+
+  bool _pending = false;
+
+  void _detect(ScrollMetrics m) {
+    // Se marca el grupo que ocupa la parte de arriba: apenas el título del
+    // siguiente sube al primer tercio de la lista (antes recién al llegar
+    // arriba del todo, y se veía el Grupo 2 con el 1 marcado).
+    final h = (_listKey.currentContext?.findRenderObject() as RenderBox?)?.size.height ?? 600;
+    final limit = (h * 0.33).clamp(80.0, 240.0);
+    int? best, firstBuilt;
+    for (var j = 0; j < widget.jumps.length; j++) {
+      final t = _top(j);
+      if (t == null) continue;
+      firstBuilt ??= j;
+      if (t <= limit) best = j;
+    }
+    // Al final de la lista, el último grupo a la vista (su título puede no alcanzar a subir).
+    if (m.pixels >= m.maxScrollExtent - 4) {
+      for (var j = 0; j < widget.jumps.length; j++) {
+        final t = _top(j);
+        if (t != null && t < h - 40) best = j;
+      }
+    }
+    final next = best ?? firstBuilt;
+    if (next != null) _setActive(next);
+  }
+
+  Future<void> _go(int j) async {
+    _setActive(j);
+    _jumping = true;
+    try {
+      final ctrl = PrimaryScrollController.of(context);
+      // Si el grupo todavía no está dibujado, avanzar de a una pantalla hasta que aparezca.
+      for (var i = 0; i < 60; i++) {
+        final c = _keys[widget.jumps[j].$2]?.currentContext;
+        final ro = c?.findRenderObject();
+        if (c != null && ro != null) {
+          // Solo la lista de grupos (no las de más arriba).
+          await Scrollable.of(c).position.ensureVisible(ro, duration: const Duration(milliseconds: 300), curve: Curves.easeOutCubic);
+          break;
+        }
+        if (!ctrl.hasClients) break;
+        final pos = ctrl.positions.last;
+        var down = true;
+        for (var k = 0; k < widget.jumps.length; k++) {
+          if (_top(k) != null) { down = k < j; if (!down) break; }
+        }
+        final to = (pos.pixels + (down ? 1 : -1) * pos.viewportDimension).clamp(pos.minScrollExtent, pos.maxScrollExtent);
+        if (to == pos.pixels) break;
+        pos.jumpTo(to);
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted) return;
+      }
+    } finally {
+      _jumping = false;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected ? AppColors.scorifyOnMint : AppColors.scorifyTextMuted;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(color: selected ? AppColors.scorifyMint : AppColors.scorifySurface2, borderRadius: BorderRadius.circular(99)),
-        child: Text.rich(
-          TextSpan(children: [
-            TextSpan(text: label),
-            if (count != null) TextSpan(text: " ($count)", style: TextStyle(color: fg.withValues(alpha: 0.7))),
-          ]),
-          style: TextStyle(fontFamily: AppTypography.body, fontSize: 12, fontWeight: FontWeight.w600, color: fg),
+    final list = NotificationListener<ScrollNotification>(
+      onNotification: _onScroll,
+      child: BleedClip(
+        child: ListView.builder(
+          key: _listKey,
+          clipBehavior: Clip.none,
+          padding: EdgeInsets.only(bottom: EFBottomNav.scrollBottom(context)),
+          itemCount: widget.items.length,
+          itemBuilder: (_, i) {
+            final k = _keys[i];
+            return k == null ? widget.items[i]() : KeyedSubtree(key: k, child: widget.items[i]());
+          },
         ),
       ),
+    );
+    // Barra de grupos: una sección fija arriba de la lista, de borde a borde
+    // y con fondo propio. Al bajar, el título y el buscador se van y ella
+    // queda pegada debajo de la barra de arriba.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        EdgeToEdge(
+          child: FlatTabs(
+            labels: [for (final j in widget.jumps) j.$1],
+            selected: _active,
+            scrollable: true,
+            height: 44,
+            background: AppColors.scorifyInput,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            onTap: _go,
+          ),
+        ),
+        Expanded(child: list),
+      ],
     );
   }
 }
 
-/// Botón de la cabecera ("Volver", "Jugadores"): fondo más claro que la
-/// página, borde y ícono, para que se vea como botón (antes se perdía).
-class _HeaderButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final bool accent;
-  const _HeaderButton({required this.icon, required this.label, this.accent = false});
 
-  @override
-  Widget build(BuildContext context) => Container(
-        height: 36,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          color: AppColors.scorifySurface2,
-          border: Border.all(color: accent ? AppColors.scorifyMint.withValues(alpha: 0.6) : AppColors.scorifyCardBorderStrong),
-          borderRadius: BorderRadius.circular(99),
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 18, color: accent ? AppColors.scorifyMint : AppColors.scorifyInk),
-          if (label.isNotEmpty) const SizedBox(width: 7),
-          if (label.isNotEmpty) Text(label, style: TextStyle(fontFamily: AppTypography.body, fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.scorifyInk)),
-        ]),
-      );
-}
 
 /// Agrupa los partidos de llave por categoría — la mayoría de los torneos
 /// tienen una sola, pero si hay más de una se muestran todas apiladas, cada
@@ -831,7 +1046,7 @@ class _BracketByCategory extends StatelessWidget {
     }
 
     return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: EdgeInsets.only(bottom: EFBottomNav.scrollBottom(context)),
       children: [
         for (final entry in byCategory.entries) ...[
           _CategoryTitle(entry.value.first.categoryLabel),
@@ -1039,7 +1254,7 @@ class _PagedMatchListState extends State<_PagedMatchList> {
         onNotification: _onScroll,
         child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.only(bottom: 24),
+        padding: EdgeInsets.only(bottom: EFBottomNav.scrollBottom(context)),
         itemCount: rows.length + 1,
         itemBuilder: (context, i) {
           if (i == rows.length) {
