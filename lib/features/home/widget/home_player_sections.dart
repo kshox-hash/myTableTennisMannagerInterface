@@ -83,9 +83,9 @@ class HomeGroupTable extends StatelessWidget {
           child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            color: AppColors.scorifyMint.withValues(alpha: 0.09),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          // Sin franja celeste (como la web): el título en negrita sobre el fondo.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
             child: Row(
               children: [
                 Text("Grupo ${groupName.replaceFirst(RegExp(r"^GR-?", caseSensitive: false), "")}",
@@ -96,19 +96,21 @@ class HomeGroupTable extends StatelessWidget {
               ],
             ),
           ),
+          // Las filas van de borde a borde (mi fila resaltada en todo el ancho).
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+            padding: const EdgeInsets.fromLTRB(0, 10, 0, 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
           Row(
             children: [
-              const SizedBox(width: 22),
+              const SizedBox(width: 38),
               Expanded(child: Text("JUGADOR", style: _s(11, w: FontWeight.w700, c: _faint, ls: 1))),
               SizedBox(width: 30, child: Text("PJ", textAlign: TextAlign.center, style: _s(11, w: FontWeight.w700, c: _faint))),
               SizedBox(width: 30, child: Text("PG", textAlign: TextAlign.center, style: _s(11, w: FontWeight.w700, c: _faint))),
               const SizedBox(width: 6),
               SizedBox(width: 56, child: Text("SETS", textAlign: TextAlign.center, style: _s(11, w: FontWeight.w700, c: _faint))),
+              const SizedBox(width: 10),
             ],
           ),
           const SizedBox(height: 4),
@@ -120,16 +122,18 @@ class HomeGroupTable extends StatelessWidget {
           ],
           Divider(height: 1, thickness: 1, color: AppColors.scorifyHairline),
           // Leyenda dentro de la tarjeta (como la web: "Clasifica a Oro / a Plata").
+          // Es la explicación del número en verde (no un botón).
           Padding(
-            padding: const EdgeInsets.only(top: 8, bottom: 2),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
             child: Row(
               children: [
                 _dot(_gold),
-                Text(hasSilver ? "Clasifica a Oro" : "Clasifica a la llave", style: _s(11, c: _muted)),
+                Text("${qualifiers > 1 ? "Los $qualifiers primeros pasan" : "El primero pasa"} ${hasSilver ? "a Oro" : "a la llave"}",
+                    style: _s(11, c: _muted)),
                 if (hasSilver) ...[
                   const SizedBox(width: 14),
                   _dot(_silver),
-                  Text("Clasifica a Plata", style: _s(11, c: _muted)),
+                  Text("El siguiente va a Plata", style: _s(11, c: _muted)),
                 ],
               ],
             ),
@@ -155,11 +159,13 @@ class HomeGroupTable extends StatelessWidget {
     final me = r.idUser == myId;
     final pos = r.position ?? i + 1;
     // Como la web: clasificado (Oro/llave) en círculo lima, Plata en plateado.
-    final qualifies = r.qualifiedToBracket;
+    // Mientras se juega aún no está "qualifiedToBracket": se marcan los
+    // puestos que HOY clasifican (así la leyenda significa algo).
+    final qualifies = r.qualifiedToBracket || (pos <= qualifiers && r.played > 0);
     final silver = hasSilver && !qualifies && pos == qualifiers + 1 && r.played > 0;
     return Container(
       margin: EdgeInsets.zero,
-      padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 6),
+      padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 16),
       color: me ? AppColors.scorifySelected : Colors.transparent,
       child: Row(
         children: [
@@ -189,9 +195,9 @@ class HomeGroupTable extends StatelessWidget {
             ),
           ),
           SizedBox(width: 30, child: Text("${r.played}", textAlign: TextAlign.center, style: _n(13, c: _muted))),
-          SizedBox(width: 30, child: Text("${r.won}", textAlign: TextAlign.center, style: _n(13))),
+          SizedBox(width: 30, child: Text("${r.won}", textAlign: TextAlign.center, style: _n(13, w: FontWeight.w800, c: r.won > 0 ? AppColors.scorifyButterfly : _muted))),
           const SizedBox(width: 6),
-          SizedBox(width: 56, child: Center(child: SetsPill(r.setsFor, r.setsAgainst))),
+          SizedBox(width: 56, child: Center(child: SetsPill(r.setsFor, r.setsAgainst, colored: true))),
         ],
       ),
     );

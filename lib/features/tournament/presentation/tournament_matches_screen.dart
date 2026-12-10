@@ -11,6 +11,7 @@ import "package:myttmi/core/ui/user_avatar.dart";
 import "package:myttmi/features/tournament/api/tournament_api.dart";
 import "package:myttmi/core/ui/category_filter.dart";
 import "package:myttmi/core/ui/app_button.dart";
+import "package:flutter/foundation.dart";
 import "package:flutter/material.dart";
 import "package:myttmi/core/api/api_http.dart";
 import "package:myttmi/core/favorites/favorite_button.dart";
@@ -83,8 +84,20 @@ class TournamentMatchesScreen extends StatefulWidget {
   State<TournamentMatchesScreen> createState() => _TournamentMatchesScreenState();
 }
 
+/// Lo que muestra la barra de grupos de arriba (la publica la lista de grupos).
+class _GroupBarData {
+  final Object owner;
+  final List<String> labels;
+  final int selected;
+  final ValueChanged<int> onTap;
+  const _GroupBarData(this.owner, this.labels, this.selected, this.onTap);
+}
+
 class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
   final _api = PlayerApi();
+  /// Barra de grupos pegada debajo de la barra de arriba desde el principio
+  /// (como la web): la lista de grupos dice qué grupos hay y cuál se ve.
+  final _groupBar = ValueNotifier<_GroupBarData?>(null);
   Future<List<TournamentMatch>> _future = Future.value(const []);
   late _ViewMode _mode;
   /// Nivel del campeonato (elige la copa al final de la llave).
@@ -105,10 +118,8 @@ class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
   int _status = 0;
   String _q = "";
 
-  String get _title {
-    final label = _cats.where((c) => c.id == _cat).map((c) => c.label).firstOrNull;
-    return "Partidos · ${label ?? widget.tournamentName}";
-  }
+  /// Debajo de "Partidos", en chico: la categoría elegida o el campeonato.
+  String get _subtitle => _cats.where((c) => c.id == _cat).map((c) => c.label).firstOrNull ?? widget.tournamentName;
 
   Future<void> _share() => SharePlus.instance.share(ShareParams(
         text: "${AppConfig.webBaseUrl}/torneos/${widget.tournamentId}?tab=partidos${_cat == null ? "" : "&category=$_cat"}",
@@ -181,6 +192,7 @@ class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
   @override
   void dispose() {
     _liveTimer?.cancel();
+    _groupBar.dispose();
     super.dispose();
   }
 
@@ -261,8 +273,22 @@ class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
       body: PrismBackground(
         child: SafeArea(
           bottom: false,
-          child: Padding(
-            padding: EdgeInsets.zero,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          ValueListenableBuilder<_GroupBarData?>(
+            valueListenable: _groupBar,
+            builder: (context, bar, _) => bar == null || _mode == _ViewMode.bracket
+                ? const SizedBox.shrink()
+                : FlatTabs(
+                    labels: bar.labels,
+                    selected: bar.selected,
+                    scrollable: true,
+                    height: 44,
+                    background: AppColors.scorifyInput,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    onTap: bar.onTap,
+                  ),
+          ),
+          Expanded(
             child: ScrollingHeaderPage(
               sidePadding: 16,
               header: [
@@ -277,10 +303,16 @@ class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
                   ),
                   const SizedBox(width: 2),
                   Expanded(
-                    child: Text(_title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.h1.copyWith(fontSize: 19, height: 1.2)),
+                    // "Partidos" y abajo la categoría en chico (antes todo en
+                    // una línea que se partía en dos).
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Text("Partidos", style: AppTypography.h1.copyWith(fontSize: 20, height: 1.2)),
+                      if (_subtitle.trim().isNotEmpty)
+                        Text(_subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontFamily: AppTypography.body, fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.scorifyTextMuted)),
+                    ]),
                   ),
                   IconButton(
                     tooltip: "Compartir",
@@ -382,12 +414,13 @@ class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
                         if (_mode == _ViewMode.bracket) {
                           return _BracketByCategory(matches: matches, rankingLevel: _rankingLevel);
                         }
-                        return _GroupsByCategory(tournamentId: widget.tournamentId, matches: matches, status: _status, search: _q);
+                        return _GroupsByCategory(tournamentId: widget.tournamentId, matches: matches, status: _status, search: _q, bar: _groupBar);
                       },
                     ),
                   ),
             ),
           ),
+          ]),
         ),
       ),
       ),
@@ -622,7 +655,8 @@ class _GroupsByCategory extends StatefulWidget {
   /// 0 todos · 1 programados · 2 finalizados.
   final int status;
   final String search;
-  const _GroupsByCategory({required this.tournamentId, required this.matches, required this.status, required this.search});
+  final ValueNotifier<_GroupBarData?> bar;
+  const _GroupsByCategory({required this.tournamentId, required this.matches, required this.status, required this.search, required this.bar});
 
   @override
   State<_GroupsByCategory> createState() => _GroupsByCategoryState();
@@ -783,7 +817,7 @@ class _GroupsByCategoryState extends State<_GroupsByCategory> {
                   ])
                 // Con varios grupos: barra fija arriba para saltar entre ellos.
                 : jumps.length > 1
-                    ? _GroupJumpList(items: items, jumps: jumps)
+                    ? _GroupJumpList(items: items, jumps: jumps, bar: widget.bar)
                 // Sin recorte a los lados: los grupos van de borde a borde.
                 : BleedClip(child: ListView.builder(
                     clipBehavior: Clip.none,
@@ -860,7 +894,9 @@ class _StatusButton extends StatelessWidget {
 class _GroupJumpList extends StatefulWidget {
   final List<Widget Function()> items;
   final List<(String, int)> jumps;
-  const _GroupJumpList({required this.items, required this.jumps});
+  /// Donde se publica la barra (arriba de la pantalla).
+  final ValueNotifier<_GroupBarData?> bar;
+  const _GroupJumpList({required this.items, required this.jumps, required this.bar});
 
   @override
   State<_GroupJumpList> createState() => _GroupJumpListState();
@@ -875,6 +911,7 @@ class _GroupJumpListState extends State<_GroupJumpList> {
   void initState() {
     super.initState();
     _makeKeys();
+    _publishLater();
   }
 
   @override
@@ -884,7 +921,32 @@ class _GroupJumpListState extends State<_GroupJumpList> {
       _makeKeys();
       if (_active >= widget.jumps.length) _active = 0;
     }
+    _publishLater();
   }
+
+  @override
+  void dispose() {
+    // Se borra la barra solo si sigue siendo la de esta lista (después del
+    // cuadro: no se puede avisar a otros widgets mientras se desarma).
+    final bar = widget.bar;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      try {
+        if (bar.value?.owner == this) bar.value = null;
+      } catch (_) {}
+    });
+    super.dispose();
+  }
+
+  void _publish() {
+    final labels = [for (final j in widget.jumps) j.$1];
+    final cur = widget.bar.value;
+    if (cur != null && cur.owner == this && cur.selected == _active && listEquals(cur.labels, labels)) return;
+    widget.bar.value = _GroupBarData(this, labels, _active, _go);
+  }
+
+  void _publishLater() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _publish();
+      });
 
   void _makeKeys() {
     _keys = {for (final j in widget.jumps) j.$2: GlobalKey()};
@@ -900,7 +962,8 @@ class _GroupJumpListState extends State<_GroupJumpList> {
 
   void _setActive(int j) {
     if (j == _active) return;
-    setState(() => _active = j);
+    _active = j;
+    _publish();
   }
 
   bool _onScroll(ScrollNotification n) {
@@ -993,26 +1056,9 @@ class _GroupJumpListState extends State<_GroupJumpList> {
         ),
       ),
     );
-    // Barra de grupos: una sección fija arriba de la lista, de borde a borde
-    // y con fondo propio. Al bajar, el título y el buscador se van y ella
-    // queda pegada debajo de la barra de arriba.
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        EdgeToEdge(
-          child: FlatTabs(
-            labels: [for (final j in widget.jumps) j.$1],
-            selected: _active,
-            scrollable: true,
-            height: 44,
-            background: AppColors.scorifyInput,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            onTap: _go,
-          ),
-        ),
-        Expanded(child: list),
-      ],
-    );
+    // La barra de grupos ya no va aquí: se dibuja arriba de toda la
+    // pantalla (ver _groupBar), pegada a la barra de arriba desde el principio.
+    return list;
   }
 }
 

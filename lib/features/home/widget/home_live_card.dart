@@ -1,11 +1,10 @@
 import "package:flutter/material.dart";
+import "package:myttmi/core/ui/edge_to_edge.dart";
 import "package:myttmi/routes/app_routes.dart";
 import "package:myttmi/core/ui/premium_motion.dart";
-import "package:myttmi/features/home/widget/home_v2.dart";
 import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/constants/app_typography.dart";
 import "package:myttmi/core/ui/panel_style.dart";
-import "package:myttmi/core/ui/section_card.dart";
 import "package:myttmi/features/home/presentation/live_players_screen.dart";
 import "package:myttmi/features/player/models/live_summary_model.dart";
 import "package:myttmi/routes/cyber_page_route.dart";
@@ -38,17 +37,26 @@ class _HomeLiveCardState extends State<HomeLiveCard> {
     // Misma tarjeta plana que el resto del Inicio (el título de sección
     // "EN VIVO" lo pone el Inicio arriba).
     // Tocar la tarjeta abre la categoría (grupos, llave y quiénes siguen).
-    return HomeCard(
+    // De borde a borde, sin tarjeta (como la web).
+    return EdgeToEdge(
+      child: Material(
+      type: MaterialType.transparency,
+      child: InkWell(
       onTap: () => Navigator.pushNamed(context, AppRoutes.myCategory, arguments: {
         "tournamentId": s.idTournament,
         "tournamentName": s.tournamentName,
         "categoryId": s.idCategory,
         "categoryLabel": s.categoryLabel,
       }),
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // Encabezado con margen; las listas de nombres van de borde a borde.
+          Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(
             children: [
               LiveDot(color: AppColors.scorifyNegative),
@@ -73,9 +81,14 @@ class _HomeLiveCardState extends State<HomeLiveCard> {
               if (s.currentRound != null) PanelChip(label: s.currentRound!, color: AppColors.scorifyLive, fontSize: 11),
             ],
           ),
+          ]),
+          ),
           const SizedBox(height: 12),
           if (s.classified.isEmpty && s.eliminated.isEmpty && s.movedToSilver.isEmpty)
-            Text("Todavía no termina ningún grupo.", style: AppTypography.bodyMuted.copyWith(fontSize: 12))
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text("Todavía no termina ningún grupo.", style: AppTypography.bodyMuted.copyWith(fontSize: 12)),
+            )
           else ...[
             _Names(title: s.aliveTitle, color: AppColors.scorifyButterfly, people: s.classified, max: _preview),
             if (s.movedToSilver.isNotEmpty) ...[
@@ -85,7 +98,9 @@ class _HomeLiveCardState extends State<HomeLiveCard> {
             const SizedBox(height: 14),
             _Names(title: "Eliminados", color: AppColors.scorifyNegative, people: s.eliminated, max: _preview, faint: true),
             const SizedBox(height: 6),
-            Align(
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Align(
               alignment: Alignment.centerRight,
               child: TextButton(
                 onPressed: () => Navigator.push(context, CyberPageRoute(waitForData: false, builder: (_) => LivePlayersScreen(summary: s))),
@@ -95,8 +110,12 @@ class _HomeLiveCardState extends State<HomeLiveCard> {
                 ),
               ),
             ),
+            ),
           ],
         ],
+      ),
+      ),
+      ),
       ),
     );
   }
@@ -137,35 +156,63 @@ class _Names extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Text(
           "$title · ${people.length}",
           style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.3, color: color),
         ),
+        ),
         const SizedBox(height: 8),
         if (people.isEmpty)
-          Text("—", style: AppTypography.bodyMuted.copyWith(fontSize: 13))
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text("—", style: AppTypography.bodyMuted.copyWith(fontSize: 13)))
         else
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              for (final p in shown)
+          // Un nombre por fila con su inicial (como la web); "Tú" resaltado.
+          Container(
+            decoration: BoxDecoration(border: Border.symmetric(horizontal: BorderSide(color: AppColors.scorifyHairline))),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final (i, p) in shown.indexed)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: panelBox(color: p.isMe ? AppColors.scorifyMint : null),
-                  child: Text(
-                    p.short,
-                    style: TextStyle(
-                      fontFamily: AppTypography.body,
-                      fontSize: 13,
-                      fontWeight: p.isMe ? FontWeight.w700 : FontWeight.w500,
-                      color: p.isMe ? AppColors.scorifyMint : (faint ? AppColors.scorifyTextMuted : AppColors.scorifyText),
-                    ),
+                  decoration: BoxDecoration(
+                    color: p.isMe ? AppColors.scorifyMint.withValues(alpha: 0.08) : null,
+                    border: i > 0 ? Border(top: BorderSide(color: AppColors.scorifyHairline)) : null,
                   ),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  child: Row(children: [
+                    Container(
+                      width: 28,
+                      height: 28,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: p.isMe ? AppColors.scorifyMint.withValues(alpha: 0.18) : AppColors.scorifySurface2,
+                      ),
+                      child: Text(p.short.trim().isEmpty ? "?" : p.short.trim()[0].toUpperCase(),
+                          style: TextStyle(fontFamily: AppTypography.body, fontSize: 12, fontWeight: FontWeight.w700, color: p.isMe ? AppColors.scorifyMint : AppColors.scorifyTextMuted)),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        p.isMe ? "Tú" : p.short,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: AppTypography.body,
+                          fontSize: 14,
+                          fontWeight: p.isMe ? FontWeight.w800 : FontWeight.w500,
+                          color: faint ? AppColors.scorifyTextMuted : AppColors.scorifyText,
+                        ),
+                      ),
+                    ),
+                  ]),
                 ),
-              if (rest > 0) Text("+$rest", style: AppTypography.bodyMuted.copyWith(fontSize: 13, fontWeight: FontWeight.w600)),
-            ],
+              if (rest > 0)
+                Container(
+                  decoration: BoxDecoration(border: Border(top: BorderSide(color: AppColors.scorifyHairline))),
+                  padding: const EdgeInsets.fromLTRB(56, 8, 16, 8),
+                  child: Text("+$rest más", style: AppTypography.bodyMuted.copyWith(fontSize: 13, fontWeight: FontWeight.w600)),
+                ),
+            ]),
           ),
       ],
     );

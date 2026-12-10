@@ -1,9 +1,9 @@
 import "dart:async";
 
 import "package:flutter/material.dart";
+import "package:myttmi/core/ui/edge_to_edge.dart";
 import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/constants/app_typography.dart";
-import "package:myttmi/core/ui/card_border.dart";
 import "package:myttmi/core/ui/panel_style.dart";
 import "package:myttmi/core/ui/section_label.dart";
 import "package:myttmi/features/tournament/api/tournament_api.dart";
@@ -67,20 +67,21 @@ class _LiveNowSectionState extends State<LiveNowSection> {
   Widget build(BuildContext context) {
     if (_tables.isEmpty) return const SizedBox.shrink();
     final name = TextStyle(fontFamily: AppTypography.body, fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.scorifyText);
-    final score = TextStyle(fontFamily: AppTypography.body, fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.scorifyText);
+    final score = TextStyle(fontFamily: AppTypography.display, fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.scorifyText);
+    // El que va arriba en sets en verde, el otro apagado (antes todo negro).
+    Color tone(int a, int b) => a > b ? AppColors.scorifyButterfly : a < b ? AppColors.scorifyTextMuted : AppColors.scorifyText;
     return Padding(
       padding: const EdgeInsets.only(top: 22),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         WebSectionLabel("En vivo ahora", icon: Icons.sensors_rounded, count: _tables.length),
         const SizedBox(height: 8),
-        Container(
+        // De borde a borde, sin tarjeta (como la web): líneas finas arriba,
+        // abajo y entre partidos.
+        EdgeToEdge(
+          child: Container(
           decoration: BoxDecoration(
-            color: AppColors.scorifyCardFill,
-            border: Border.all(color: AppColors.scorifyHairline),
-            borderRadius: BorderRadius.circular(Panel.radius),
-            boxShadow: lightCardShadow,
+            border: Border.symmetric(horizontal: BorderSide(color: AppColors.scorifyHairline)),
           ),
-          clipBehavior: Clip.antiAlias,
           child: Column(children: [
             for (var i = 0; i < _tables.length; i++) ...[
               if (i > 0) Divider(height: 1, thickness: 1, color: AppColors.scorifyHairline),
@@ -96,7 +97,7 @@ class _LiveNowSectionState extends State<LiveNowSection> {
                   onTap: () => Navigator.pushNamed(context, AppRoutes.matchDetail,
                       arguments: {"matchType": m.matchType, "matchId": m.idMatch}),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+                    padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
                     child: Row(children: [
                       Container(
                         width: 46,
@@ -119,11 +120,11 @@ class _LiveNowSectionState extends State<LiveNowSection> {
                           const SizedBox(height: 2),
                           Row(children: [
                             Expanded(child: Text(m.player1Name ?? "Por definir", maxLines: 1, overflow: TextOverflow.ellipsis, style: name)),
-                            if (started) Text("$s1", style: score),
+                            if (started) Text("$s1", style: score.copyWith(color: tone(s1, s2))),
                           ]),
                           Row(children: [
                             Expanded(child: Text(m.player2Name ?? "Por definir", maxLines: 1, overflow: TextOverflow.ellipsis, style: name)),
-                            if (started) Text("$s2", style: score),
+                            if (started) Text("$s2", style: score.copyWith(color: tone(s2, s1))),
                           ]),
                           const SizedBox(height: 2),
                           Text(
@@ -146,6 +147,7 @@ class _LiveNowSectionState extends State<LiveNowSection> {
               }),
             ],
           ]),
+        ),
         ),
       ]),
     );
