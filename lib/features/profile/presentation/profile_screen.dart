@@ -1001,7 +1001,6 @@ class _MyFramesState extends State<_MyFrames> {
     try {
       final saved = await ProfileApi().setAvatarFrame(frame);
       widget.onChanged(saved);
-      if (mounted) showToast(context, saved != null ? "Marco puesto" : "Marco sacado");
     } catch (_) {
       if (mounted) showToast(context, "No se pudo cambiar el marco. Intenta de nuevo.", error: true);
     } finally {
@@ -1013,8 +1012,8 @@ class _MyFramesState extends State<_MyFrames> {
   Widget build(BuildContext context) {
     final p = widget.profile;
     final ids = p.avatarFramesOwned.where((id) => avatarFrameOf(id) != null).toList();
-    // Fichas del mismo tamaño (como la web): la puesta con borde lima y un
-    // visto en la esquina.
+    // Igual que la web: fichas chicas en grilla de 4 y solo la imagen del
+    // marco, sin foto ni efectos. La puesta con borde lima y un visto.
     Widget option(String? id, String label, Widget preview) {
       final on = id == p.avatarFrame;
       return Opacity(
@@ -1022,74 +1021,102 @@ class _MyFramesState extends State<_MyFrames> {
         child: Material(
           color: on ? AppColors.scorifyButterfly.withValues(alpha: 0.07) : Colors.transparent,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(12),
             side: BorderSide(color: on ? AppColors.scorifyButterfly.withValues(alpha: 0.6) : AppColors.scorifyInk.withValues(alpha: 0.08)),
           ),
           child: InkWell(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(12),
             onTap: _busy ? null : () => _pick(id),
-            child: SizedBox(
-              width: 116,
-              child: Stack(children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
-                  child: Column(children: [
-                    SizedBox(width: 92, height: 92, child: Center(child: preview)),
-                    const SizedBox(height: 6),
-                    SizedBox(
-                      height: 30,
-                      child: Center(
-                        child: Text(label,
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            style: TextStyle(
-                                fontFamily: AppTypography.body,
-                                fontSize: 12,
-                                height: 1.2,
-                                fontWeight: FontWeight.w600,
-                                color: on ? AppColors.scorifyButterfly : AppColors.scorifyText)),
-                      ),
-                    ),
-                  ]),
-                ),
-                if (on)
-                  Positioned(
-                    right: 6,
-                    top: 6,
-                    child: Container(
-                      width: 20,
-                      height: 20,
-                      decoration: BoxDecoration(color: AppColors.scorifyButterfly, shape: BoxShape.circle),
-                      child: Icon(Icons.check_rounded, size: 14, color: AppColors.scorifyOnMint),
+            child: Stack(children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 64),
+                    child: AspectRatio(aspectRatio: 1, child: Center(child: preview)),
+                  ),
+                  const SizedBox(height: 4),
+                  SizedBox(
+                    height: 26,
+                    child: Center(
+                      child: Text(label,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontFamily: AppTypography.body,
+                              fontSize: 10.5,
+                              height: 1.2,
+                              fontWeight: FontWeight.w600,
+                              color: on ? AppColors.scorifyButterfly : AppColors.scorifyText)),
                     ),
                   ),
-              ]),
-            ),
+                ]),
+              ),
+              if (on)
+                Positioned(
+                  right: 4,
+                  top: 4,
+                  child: Container(
+                    width: 16,
+                    height: 16,
+                    decoration: BoxDecoration(color: AppColors.scorifyButterfly, shape: BoxShape.circle),
+                    child: Icon(Icons.check_rounded, size: 11, color: AppColors.scorifyOnMint),
+                  ),
+                ),
+            ]),
           ),
         ),
       );
     }
+
+    final tiles = <Widget>[
+      option(
+        null,
+        "Sin marco",
+        FractionallySizedBox(
+          widthFactor: 0.75,
+          heightFactor: 0.75,
+          child: Container(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: AppColors.scorifyInk.withValues(alpha: 0.2), width: 2),
+            ),
+            child: Icon(Icons.block_rounded, size: 18, color: AppColors.scorifyTextMuted),
+          ),
+        ),
+      ),
+      for (final id in ids)
+        option(
+          id,
+          avatarFrameOf(id)!.name,
+          Transform.scale(
+            scale: avatarFrameOf(id)!.zoom,
+            child: Image.asset(avatarFrameOf(id)!.asset, fit: BoxFit.contain, filterQuality: FilterQuality.medium),
+          ),
+        ),
+    ];
 
     return EdgeToEdge(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         // Título como las demás secciones del perfil (sin franja, como la web).
         const PanelTitleBar(title: "Mis marcos", icon: Icons.diamond_outlined),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-          child: Text("Elige cuál ven los demás en tu ficha y en el cartel del partido.",
+          padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+          child: Text("Elige tu marco preferido.",
               style: TextStyle(fontFamily: AppTypography.body, fontSize: 12.5, color: AppColors.scorifyTextMuted)),
         ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
+        Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: Row(children: [
-            option(null, "Sin marco", UserAvatar(userId: p.idUser, url: p.avatarUrl, size: 58, name: p.displayName)),
-            for (final id in ids) ...[
-              const SizedBox(width: 10),
-              option(id, avatarFrameOf(id)!.name,
-                  FramedAvatar(frame: avatarFrameOf(id)!, size: 92, avatar: (s) => UserAvatar(userId: p.idUser, url: p.avatarUrl, size: s, name: p.displayName))),
-            ],
-          ]),
+          child: LayoutBuilder(builder: (context, c) {
+            const gap = 8.0;
+            final w = (c.maxWidth - gap * 3) / 4;
+            return Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: [for (final t in tiles) SizedBox(width: w, child: t)],
+            );
+          }),
         ),
       ]),
     );
