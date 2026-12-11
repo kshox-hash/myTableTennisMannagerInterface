@@ -87,7 +87,7 @@ class CompetitionsHub extends StatelessWidget {
         selected: segment,
         tabs: const [
           ("Todos", TournamentsScreen(embedded: true)),
-          ("Míos", CalendarScreen(embedded: true)),
+          ("Mis torneos", CalendarScreen(embedded: true)),
           ("Siguiendo", FollowingScreen(embedded: true)),
         ],
       );

@@ -26,6 +26,9 @@ class EFBottomNav extends StatelessWidget {
   final ValueChanged<int> onTap;
   final List<EFNavItem> items;
 
+  /// Botón extra al final (tu avatar, que abre tu perfil).
+  final Widget? extra;
+
   /// Alto de la cápsula.
   static const double barHeight = 52;
 
@@ -67,7 +70,7 @@ class EFBottomNav extends StatelessWidget {
     _showTimer = Timer(d, () => hidden.value = false);
   }
 
-  const EFBottomNav({super.key, required this.currentIndex, required this.onTap, required this.items});
+  const EFBottomNav({super.key, required this.currentIndex, required this.onTap, required this.items, this.extra});
 
   @override
   Widget build(BuildContext context) {
@@ -100,7 +103,7 @@ class EFBottomNav extends StatelessWidget {
         child: Center(
           heightFactor: 1,
           child: Container(
-            width: barWidth,
+            width: extra == null ? barWidth : barWidth * 4 / 3,
             height: barHeight,
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
@@ -110,18 +113,21 @@ class EFBottomNav extends StatelessWidget {
               boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 24, offset: const Offset(0, 8))],
             ),
             child: Row(
-              children: List.generate(items.length, (i) {
-                return Expanded(
-                  child: _NavTab(
-                    item: items[i],
-                    isActive: i == currentIndex,
-                    onTap: () {
-                      if (i != currentIndex) HapticFeedback.selectionClick();
-                      onTap(i);
-                    },
-                  ),
-                );
-              }),
+              children: [
+                ...List.generate(items.length, (i) {
+                  return Expanded(
+                    child: _NavTab(
+                      item: items[i],
+                      isActive: i == currentIndex,
+                      onTap: () {
+                        if (i != currentIndex) HapticFeedback.selectionClick();
+                        onTap(i);
+                      },
+                    ),
+                  );
+                }),
+                if (extra != null) Expanded(child: Center(child: extra!)),
+              ],
             ),
           ),
         ),

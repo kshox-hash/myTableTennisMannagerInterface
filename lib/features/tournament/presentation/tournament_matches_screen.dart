@@ -296,22 +296,17 @@ class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
                 // Menos amontonado: volver, título e íconos en UNA línea (antes
                 // eran botones grandes arriba y el título abajo).
                 Row(children: [
-                  IconButton(
-                    tooltip: "Volver",
-                    onPressed: () => Navigator.maybePop(context),
-                    icon: Icon(Icons.arrow_back_rounded, color: AppColors.scorifyText),
+                  Transform.translate(
+                    offset: const Offset(-8, 0),
+                    child: BackCircleButton(onTap: () => Navigator.maybePop(context)),
                   ),
-                  const SizedBox(width: 2),
                   Expanded(
                     // "Partidos" y abajo la categoría en chico (antes todo en
                     // una línea que se partía en dos).
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                      Text("Partidos", style: AppTypography.h1.copyWith(fontSize: 20, height: 1.2)),
+                      Text("Partidos", style: AppTypography.pageTitle),
                       if (_subtitle.trim().isNotEmpty)
-                        Text(_subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontFamily: AppTypography.body, fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.scorifyTextMuted)),
+                        Text(_subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.pageSubtitle),
                     ]),
                   ),
                   IconButton(

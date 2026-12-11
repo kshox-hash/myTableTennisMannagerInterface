@@ -62,9 +62,34 @@ const _cordillera = AvatarFrame(
   ],
 );
 
+// Interclubes Gran Amistoso (igual que la web): aro plateado con escudo
+// arriba y cartel con los anillos abajo; escudo, puños y cartel van delante
+// de la foto. Resplandor dorado y destellos en rombos, laurel y cartel.
+const _granAmistoso = AvatarFrame(
+  name: 'Gran Amistoso',
+  asset: 'assets/images/frame_gran_amistoso.webp',
+  front: 'assets/images/frame_gran_amistoso_front.webp',
+  holeW: 0.66,
+  holeH: 0.66,
+  holeY: 0.5,
+  zoom: 1.15,
+  glow: Color(0xFFF2C14E),
+  sparks: [
+    (0.50, 0.08, 0.2, 0.12, 3), // estrella del escudo
+    (0.153, 0.501, 0.3, 0.05, 3), // rombo morado
+    (0.846, 0.50, 1.8, 0.05, 3), // rombo celeste
+    (0.17, 0.62, 1.1, 0.05, 3), // laurel izquierdo
+    (0.83, 0.62, 2.6, 0.05, 3), // laurel derecho
+    (0.41, 0.13, 0.7, 0.05, 2), // laurel del escudo
+    (0.59, 0.13, 2.2, 0.05, 2),
+    (0.50, 0.84, 1.5, 0.06, 3), // cartel
+  ],
+);
+
 /// Marcos por id (el mismo id que guarda el servidor).
 const _frames = <String, AvatarFrame>{
   'cordillera': _cordillera,
+  'gran_amistoso': _granAmistoso,
 };
 
 /// El marco con ese id, o null si no hay marco o la app no lo conoce.

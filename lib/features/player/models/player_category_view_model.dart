@@ -221,12 +221,15 @@ class CategoryStandingRow {
   final String idUser;
   final String playerName;
   final String? clubName;
+  /// Puntos de ranking por la ronda alcanzada (0 si el servidor no los manda).
+  final int points;
 
   CategoryStandingRow({
     required this.position,
     required this.idUser,
     required this.playerName,
     this.clubName,
+    this.points = 0,
   });
 
   factory CategoryStandingRow.fromJson(Map<String, dynamic> json) {
@@ -236,6 +239,7 @@ class CategoryStandingRow {
       idUser: (json["id_user"] ?? "").toString(),
       playerName: (json["player_name"] ?? "").toString(),
       clubName: json["club_name"] as String?,
+      points: intOrDefault(json["points"]),
     );
   }
 }

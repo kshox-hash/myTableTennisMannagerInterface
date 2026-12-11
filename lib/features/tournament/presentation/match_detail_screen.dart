@@ -123,14 +123,29 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
               sidePadding: 16,
               header: [
                 const SizedBox(height: 16),
-                // Como la web: "‹ Volver" y, a la derecha, ♥ Seguir y Compartir.
+                // Encabezado estándar (como la web): flecha, la categoría de
+                // título y abajo el campeonato y la fase; ♥ y Compartir a la derecha.
                 Row(children: [
-                  TapFeedback(
-                    onTap: () => Navigator.maybePop(context),
-                    child: Text("‹ Volver",
-                        style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.scorifyTextMuted)),
+                  Expanded(
+                    child: FutureBuilder<MatchDetail>(
+                      future: _future,
+                      builder: (context, snap) {
+                        final m = snap.data;
+                        return TopHeader(
+                          title: m?.categoryLabel ?? "Partido",
+                          subtitle: m == null
+                              ? null
+                              : [
+                                  m.tournamentName,
+                                  if (m.groupName != null) groupLabel(m.groupName) else if (m.round != null) matchRoundLabel(m.round!, m.totalRounds) else "Partido ${m.matchNumber}",
+                                  "Mejor de ${m.bestOfSets}",
+                                ].join(" · "),
+                          onBack: () => Navigator.maybePop(context),
+                        );
+                      },
+                    ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 8),
                   ValueListenableBuilder<List<FavoriteMatch>>(
                     valueListenable: FavoriteMatches.items,
                     builder: (context, favs, _) {
@@ -205,24 +220,9 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: EdgeInsets.only(bottom: EFBottomNav.scrollBottom(context)),
                           children: staggerChildren([
-                            // Cabecera centrada como la web: campeonato, categoría,
-                            // fase, EN VIVO, el marcador grande y los dos jugadores.
-                            const SizedBox(height: 12),
-                            Text(m.tournamentName.toUpperCase(),
-                                textAlign: TextAlign.center,
-                                style: TextStyle(fontFamily: AppTypography.body, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.3, color: AppColors.scorifyTextMuted)),
-                            const SizedBox(height: 6),
-                            Text(m.categoryLabel, textAlign: TextAlign.center, style: AppTypography.h1.copyWith(fontSize: 21)),
+                            // EN VIVO, el marcador grande y los dos jugadores (el
+                            // campeonato y la categoría van en el encabezado).
                             const SizedBox(height: 4),
-                            Text(
-                              [
-                                if (m.groupName != null) groupLabel(m.groupName) else if (m.round != null) matchRoundLabel(m.round!, m.totalRounds) else "Partido ${m.matchNumber}",
-                                "Mejor de ${m.bestOfSets}",
-                              ].join(" · "),
-                              textAlign: TextAlign.center,
-                              style: TextStyle(fontFamily: AppTypography.body, fontSize: 13, color: AppColors.scorifyTextMuted),
-                            ),
-                            const SizedBox(height: 14),
                             if (live)
                               Center(
                                 child: Container(
@@ -489,18 +489,14 @@ class _TopPill extends StatelessWidget {
   Widget build(BuildContext context) => TapFeedback(
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          padding: const EdgeInsets.all(9),
           decoration: BoxDecoration(
             color: active ? AppColors.scorifyNegative : null,
             borderRadius: BorderRadius.circular(99),
             border: active ? null : Border.all(color: AppColors.scorifyCardBorderStrong),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 15, color: active ? Colors.white : AppColors.scorifyTextMuted),
-            const SizedBox(width: 6),
-            Text(label,
-                style: TextStyle(
-                    fontFamily: AppTypography.body, fontSize: 12.5, fontWeight: FontWeight.w700, color: active ? Colors.white : AppColors.scorifyTextMuted)),
+            Semantics(label: label, child: Icon(icon, size: 17, color: active ? Colors.white : AppColors.scorifyTextMuted)),
           ]),
         ),
       );

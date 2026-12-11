@@ -211,16 +211,6 @@ class _MyCategoryScreenState extends State<MyCategoryScreen> {
               sidePadding: 16,
               header: [
                 const SizedBox(height: 16),
-                TapFeedback(
-                  onTap: () => Navigator.maybePop(context),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-                    decoration: BoxDecoration(color: AppColors.scorifyInput, borderRadius: BorderRadius.circular(99)),
-                    child: Text("‹ Volver",
-                        style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.scorifyText)),
-                  ),
-                ),
-                const SizedBox(height: 16),
                 FutureBuilder<_CategoryData>(
                   future: _future,
                   builder: (context, snap) {
@@ -232,17 +222,17 @@ class _MyCategoryScreenState extends State<MyCategoryScreen> {
                       "finished" => "Finalizado",
                       _ => null,
                     };
-                    return Row(children: [
-                      Expanded(
-                        child: Text(widget.categoryLabel,
-                            maxLines: 2, overflow: TextOverflow.ellipsis, style: AppTypography.h1.copyWith(fontSize: 21, height: 1.2)),
-                      ),
-                      if (label != null)
-                        PanelChip(
-                          label: label,
-                          color: phase == "finished" ? AppColors.scorifyMint : phase == "enrollment" ? AppColors.scorifyAccent : AppColors.scorifyLive,
-                        ),
-                    ]);
+                    return TopHeader(
+                      title: widget.categoryLabel,
+                      onBack: () => Navigator.maybePop(context),
+                      actions: [
+                        if (label != null)
+                          PanelChip(
+                            label: label,
+                            color: phase == "finished" ? AppColors.scorifyMint : phase == "enrollment" ? AppColors.scorifyAccent : AppColors.scorifyLive,
+                          ),
+                      ],
+                    );
                   },
                 ),
                 const SizedBox(height: 14),

@@ -131,7 +131,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
-                      Expanded(child: Text("Notificaciones", style: AppTypography.h1.copyWith(fontSize: 27))),
+                      Expanded(child: Text("Notificaciones", style: AppTypography.pageTitle)),
                       // Se abre como panel: se cierra con la X.
                       HeaderIconButton(icon: Icons.close_rounded, onTap: () => Navigator.pop(context)),
                     ]),

@@ -48,6 +48,34 @@ class AppTypography {
     color: AppColors.scorifyText,
   );
 
+  /// Título de página (el mismo en toda la app): al lado de la flecha ←.
+  static TextStyle get pageTitle => TextStyle(
+    fontFamily: display,
+    fontWeight: FontWeight.w800,
+    fontSize: 20,
+    height: 1.2,
+    letterSpacing: -0.2,
+    color: AppColors.scorifyText,
+  );
+
+  /// Dato chico bajo el título de página (fecha, lugar, categoría).
+  static TextStyle get pageSubtitle => TextStyle(
+    fontFamily: body,
+    fontWeight: FontWeight.w500,
+    fontSize: 13,
+    height: 1.3,
+    color: AppColors.scorifyTextMuted,
+  );
+
+  /// Título de una sección dentro de la página ("Campeones", "Grupos").
+  static TextStyle get sectionTitle => TextStyle(
+    fontFamily: display,
+    fontWeight: FontWeight.w800,
+    fontSize: 16,
+    height: 1.25,
+    color: AppColors.scorifyText,
+  );
+
   static TextStyle get h2 => TextStyle(
     fontFamily: body,
     fontWeight: FontWeight.w700,

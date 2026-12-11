@@ -100,7 +100,11 @@ class _FlatTabsState extends State<FlatTabs> {
               fontWeight: on ? FontWeight.w800 : FontWeight.w600,
               color: on ? AppColors.scorifyInk : AppColors.scorifyTextMuted,
             ),
-            child: Text.rich(
+            // Si no cabe en su espacio (la elegida va en negrita), se achica un
+            // poco en vez de cortarse con "…".
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text.rich(
               TextSpan(children: [
                 TextSpan(text: widget.labels[i]),
                 if (count != null)
@@ -110,7 +114,7 @@ class _FlatTabsState extends State<FlatTabs> {
                   ),
               ]),
               maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            ),
             ),
           ),
         ),

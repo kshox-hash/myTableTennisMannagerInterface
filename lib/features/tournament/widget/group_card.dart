@@ -28,7 +28,11 @@ class GroupCard extends StatelessWidget {
   bool _marked(String? id) =>
       id != null && ((highlightMe && id == myUserId) || (highlight.trim().isNotEmpty && matchesSearch(group.nameFor(id), highlight)));
 
-  const GroupCard({super.key, required this.group, this.myUserId, this.highlightMe = false, this.highlight = "", this.qualifiers, this.hasSilver = false});
+  /// Tarjeta transparente con solo el borde (pestaña Grupos del campeonato,
+  /// como la web). Sin esto va de borde a borde, sin tarjeta.
+  final bool outlined;
+
+  const GroupCard({super.key, required this.group, this.myUserId, this.highlightMe = false, this.highlight = "", this.qualifiers, this.hasSilver = false, this.outlined = false});
 
   static const _silver = Color(0xFFC0C7CF); // Plata (igual que la web)
   static Color get _gold => AppColors.scorifyMatchFill; // clasifica (como la web)
@@ -73,14 +77,12 @@ class GroupCard extends StatelessWidget {
     // De borde a borde, sin tarjeta. Cada grupo empieza con una franja de
     // fondo suave (así se ve dónde empieza uno y termina el otro); sin
     // filas alternadas ni líneas entre partidos.
-    return EdgeToEdge(
-      child: Container(
-      child: Column(
+    final body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
             // Sin franja celeste (como la web): el título en negrita sobre el fondo.
-            padding: const EdgeInsets.fromLTRB(16, 22, 16, 4),
+            padding: EdgeInsets.fromLTRB(16, outlined ? 14 : 22, 16, 4),
             child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
               Text(_label(group.groupName), style: TextStyle(fontFamily: AppTypography.display, fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.scorifyInk)),
               const Spacer(),
@@ -111,14 +113,23 @@ class GroupCard extends StatelessWidget {
               Divider(height: 1, thickness: 1, color: AppColors.scorifyText.withValues(alpha: 0.07)),
               _tapToMatch(context, m, _vsRow(m)),
             ],
-            Divider(height: 1, thickness: 1, color: AppColors.scorifyText.withValues(alpha: 0.07)),
-            const SizedBox(height: 6),
+            if (!outlined) Divider(height: 1, thickness: 1, color: AppColors.scorifyText.withValues(alpha: 0.07)),
+            SizedBox(height: outlined ? 4 : 6),
           ] else
             const SizedBox(height: 8),
         ],
-      ),
-      ),
     );
+    if (outlined) {
+      return Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: AppColors.scorifyText.withValues(alpha: 0.12)),
+        ),
+        child: body,
+      );
+    }
+    return EdgeToEdge(child: body);
   }
 
   /// Sets cerrados de cada uno y el set en juego (como liveSummary de la web):

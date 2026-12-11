@@ -37,30 +37,25 @@ class TopHeader extends StatelessWidget {
     final back = onBack ?? (returnTab != null ? () => shell!.switchTab(returnTab) : null);
     // Secciones principales: como la web, el título grande de la página (el
     // menú, el logo, ☀/🌙 y la campana van en la barra fija de arriba).
-    final main = back == null && !showBack && shell?.openMenu != null;
     return Row(
       children: [
         if (back != null || (showBack && Navigator.canPop(context))) ...[
-          BackCircleButton(onTap: back ?? () => Navigator.pop(context)),
-          const SizedBox(width: 12),
+          Transform.translate(
+            offset: const Offset(-8, 0),
+            child: BackCircleButton(onTap: back ?? () => Navigator.pop(context)),
+          ),
+          const SizedBox(width: 2),
         ],
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: main ? AppTypography.h1.copyWith(fontSize: 27, height: 1.2) : AppTypography.h1),
+              // Mismo título en toda la app (con o sin flecha).
+              Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppTypography.pageTitle),
               if (subtitle != null) ...[
-                SizedBox(height: main ? 4 : 2),
-                Text(
-                  subtitle!,
-                  maxLines: main ? 2 : 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.bodyMuted.copyWith(fontSize: main ? 14 : 11),
-                ),
+                const SizedBox(height: 2),
+                Text(subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppTypography.pageSubtitle),
               ],
             ],
           ),

@@ -1,7 +1,6 @@
 import 'package:myttmi/core/ui/section_card.dart';
 import "package:myttmi/core/ui/verified_badge.dart";
 import "package:myttmi/core/api/api_http.dart";
-import "package:myttmi/core/clubs/club_crests.dart";
 import "package:myttmi/core/ui/stagger_in.dart";
 import "package:myttmi/core/storage/session_storage.dart";
 import "package:myttmi/core/ui/panel_style.dart";
@@ -13,7 +12,6 @@ import 'package:myttmi/core/ui/avatar_frames.dart';
 import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/constants/app_typography.dart";
 import "package:myttmi/core/ui/achievement_row.dart";
-import "package:myttmi/core/ui/glass_card.dart";
 import "package:myttmi/core/ui/list_states.dart";
 import "package:myttmi/core/ui/prism_background.dart";
 import "package:myttmi/core/ui/top_header.dart";
@@ -104,15 +102,10 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
                       final p = snap.data!;
                       return ListView(
                         children: staggerChildren([
-                          // Tarjeta del jugador (como "Mi perfil"): foto, nombre y club.
-                          // Se lee igual en claro y en oscuro.
-                          Container(
-                            padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
-                            decoration: BoxDecoration(
-                              color: AppColors.scorifyCardFill,
-                              borderRadius: BorderRadius.circular(Panel.radius),
-                              border: Border.all(color: AppColors.scorifyCardBorder),
-                            ),
+                          // Sin tarjeta (diseño moderno, como la ficha de la web):
+                          // avatar grande (animado si tiene marco), nombre y club.
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(0, 4, 0, 18),
                             child: Column(children: [
                               // Marco de regalo (Interclubes Cordillera) si lo tiene.
                               if (avatarFrameOf(p.avatarFrame) != null)
@@ -132,49 +125,35 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
                                   textAlign: TextAlign.center,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
-                                  style: AppTypography.h1.copyWith(fontSize: 24, fontWeight: FontWeight.w800, height: 1.15)),
+                                  style: TextStyle(fontFamily: AppTypography.display, fontSize: 22, fontWeight: FontWeight.w800, height: 1.2, color: AppColors.scorifyText)),
                               if (p.club != null) ...[
                                 const SizedBox(height: 6),
-                                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                  Flexible(
-                                    child: ClubLine(
-                                      idUser: p.idUser,
-                                      club: p.club,
-                                      crestSize: 16,
-                                      style: AppTypography.bodyMuted.copyWith(fontSize: 13.5),
-                                    ),
-                                  ),
-                                  if (p.clubVerified) ...[const SizedBox(width: 6), const VerifiedBadge(size: 15)],
-                                ]),
+                                // Centrado bajo el nombre, con el visto bueno si el club lo validó.
+                                Text.rich(
+                                  TextSpan(children: [
+                                    TextSpan(text: p.club!),
+                                    if (p.clubVerified) const WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: EdgeInsets.only(left: 6), child: VerifiedBadge(size: 15))),
+                                  ]),
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.scorifyMint),
+                                ),
                               ],
                             ]),
                           ),
-                          const SizedBox(height: 20),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _StatCard(
-                                  label: "Jugados",
-                                  value: "${p.stats.matchesPlayed}",
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: _StatCard(
-                                  label: "Ganados",
-                                  value: "${p.stats.matchesWon}",
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: _StatCard(
-                                  label: "% Victoria",
-                                  value: "${(p.stats.winRate * 100).round()}%",
-                                ),
-                              ),
-                            ],
+                          // Cifras grandes separadas solo por líneas (sin cajas).
+                          Container(
+                            decoration: BoxDecoration(border: Border.symmetric(horizontal: BorderSide(color: AppColors.scorifyHairline))),
+                            child: IntrinsicHeight(
+                              child: Row(children: [
+                                Expanded(child: _StatCard(label: "Partidos", value: "${p.stats.matchesPlayed}")),
+                                VerticalDivider(width: 1, thickness: 1, color: AppColors.scorifyHairline),
+                                Expanded(child: _StatCard(label: "Victorias", value: "${p.stats.matchesWon}")),
+                                VerticalDivider(width: 1, thickness: 1, color: AppColors.scorifyHairline),
+                                Expanded(child: _StatCard(label: "% Victoria", value: "${(p.stats.winRate * 100).round()}%", accent: true)),
+                              ]),
+                            ),
                           ),
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 24),
                           // Tú vs este jugador (solo si ya se enfrentaron).
                           if (_myId != null && _myId != widget.userId)
                             FutureBuilder<List<PlayerMatchHistoryItem>>(
@@ -231,20 +210,28 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
   }
 }
 
+/// Una cifra grande con su nombre abajo (sin caja).
 class _StatCard extends StatelessWidget {
   final String label;
   final String value;
-  const _StatCard({required this.label, required this.value});
+  final bool accent;
+  const _StatCard({required this.label, required this.value, this.accent = false});
 
   @override
   Widget build(BuildContext context) {
-    return GlassCard(
+    return Padding(
       padding: const EdgeInsets.symmetric(vertical: 16),
       child: Column(
         children: [
-          Text(value, style: AppTypography.monoStrong.copyWith(fontSize: 18)),
+          Text(value,
+              style: TextStyle(
+                  fontFamily: AppTypography.display,
+                  fontSize: 26,
+                  height: 1.1,
+                  fontWeight: FontWeight.w800,
+                  color: accent ? AppColors.scorifyMint : AppColors.scorifyText)),
           const SizedBox(height: 4),
-          Text(label, style: AppTypography.caption),
+          Text(label, style: TextStyle(fontFamily: AppTypography.body, fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.scorifyTextMuted)),
         ],
       ),
     );

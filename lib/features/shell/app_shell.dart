@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:myttmi/core/constants/app_config.dart';
 import 'package:myttmi/features/shell/splash_gate.dart';
 import 'package:myttmi/core/storage/session_storage.dart';
+import 'package:myttmi/core/ui/user_avatar.dart';
 import 'package:myttmi/core/ui/confirm_dialog.dart';
 import 'package:myttmi/features/profile/models/profile_model.dart';
 import 'package:myttmi/features/profile/api/profile_api.dart';
@@ -117,6 +118,8 @@ class _AppShellState extends State<AppShell>
       CurrentUser.me.value = await ProfileApi().getMe();
     } catch (_) {}
   }
+
+  late final Future<String?> _myIdFuture = SessionStorage().getUserId();
 
   Future<void> _openProfile() async {
     await _tabNav.currentState?.pushNamed(AppRoutes.profile);
@@ -355,6 +358,19 @@ class _AppShellState extends State<AppShell>
           EFNavItem(label: "Campeonatos", icon: Icons.emoji_events_outlined, activeIcon: Icons.emoji_events_rounded),
           EFNavItem(label: "Mi juego", icon: Icons.leaderboard_outlined, activeIcon: Icons.leaderboard_rounded),
         ],
+        // Tu avatar al final: directo a tu perfil (como la web).
+        extra: FutureBuilder<String?>(
+          future: _myIdFuture,
+          builder: (context, snap) => Semantics(
+            button: true,
+            label: "Mi perfil",
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: _openProfile,
+              child: Padding(padding: const EdgeInsets.all(4), child: UserAvatar(userId: snap.data, size: 32)),
+            ),
+          ),
+        ),
       ),
       body: PrismBackground(
         // Inicio tiene su propio fondo; el resto de las pestañas, el general.

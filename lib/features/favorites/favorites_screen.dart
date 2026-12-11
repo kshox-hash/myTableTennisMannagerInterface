@@ -110,21 +110,12 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
             child: ScrollingHeaderPage(
               header: [
                 const SizedBox(height: 16),
-                const TopHeader(title: "Partidos guardados"),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        "En vivo, punto a punto. Al terminar, el partido se quita de la lista.",
-                        style: AppTypography.bodyMuted.copyWith(fontSize: 12),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    _ViewSelector(value: _view, onChanged: _setView),
-                  ],
+                TopHeader(
+                  title: "Partidos guardados",
+                  subtitle: "En vivo, punto a punto. Al terminar, se quita de la lista.",
+                  actions: favs.isEmpty ? null : [_ViewSelector(value: _view, onChanged: _setView)],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
               ],
               crossAxisAlignment: CrossAxisAlignment.stretch,
               body: favs.isEmpty
@@ -226,23 +217,29 @@ class _Empty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24),
+    // Sin tarjeta, entre dos líneas (como la web).
+    return Align(
+      alignment: Alignment.topCenter,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 40),
+        decoration: BoxDecoration(border: Border.symmetric(horizontal: BorderSide(color: AppColors.scorifyHairline))),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.favorite_border_rounded, size: 44, color: AppColors.scorifyTextMuted),
-            const SizedBox(height: 12),
-            Text(
-              "Aún no guardas partidos",
-              style: TextStyle(fontFamily: AppTypography.body, fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.scorifyText),
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(color: AppColors.scorifyNegative.withValues(alpha: 0.12), shape: BoxShape.circle),
+              child: Icon(Icons.favorite_rounded, size: 22, color: AppColors.scorifyNegative),
             ),
+            const SizedBox(height: 12),
+            Text("Todavía no sigues partidos", style: AppTypography.sectionTitle),
             const SizedBox(height: 6),
             Text(
-              "Toca el ♥ en un partido (en la lista de partidos del campeonato o en su detalle) para seguirlo en vivo aquí.",
+              "Abre un partido y toca ♥ para verlo en vivo aquí.",
               textAlign: TextAlign.center,
-              style: AppTypography.bodyMuted.copyWith(fontSize: 13),
+              style: TextStyle(fontFamily: AppTypography.body, fontSize: 14, color: AppColors.scorifyTextMuted),
             ),
           ],
         ),

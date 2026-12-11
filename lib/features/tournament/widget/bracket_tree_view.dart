@@ -264,6 +264,15 @@ class _BracketTreeViewState extends State<BracketTreeView> with SingleTickerProv
         : (championId == finalMatch!.player1Id ? finalMatch.player1Name : finalMatch.player2Name);
 
     final top = _layout(rounds);
+    // Quién llena cada lado de un partido aún sin jugador: "Ganador partido N"
+    // (como el admin), en vez de "Por definir".
+    final allSlots = [for (final r in rounds) ...r.slots];
+    (String, String) feederLabels(_Slot s) {
+      final f = allSlots.where((x) => x.nextRound == s.round && x.nextNumber == s.number).toList()
+        ..sort((a, b) => a.number.compareTo(b.number));
+      String l(int i) => i < f.length ? "Ganador partido ${f[i].number}" : "Por definir";
+      return (l(0), l(1));
+    }
     final maxTop = top.values.fold<double>(0, (a, b) => a > b ? a : b);
     final columnHeight = maxTop + _boxHeight;
     const headerHeight = 28.0;
@@ -313,11 +322,12 @@ class _BracketTreeViewState extends State<BracketTreeView> with SingleTickerProv
                                       left: 0,
                                       right: 0,
                                       child: s.match == null
-                                          ? _PendingBox(key: _matchKeys.putIfAbsent(s.key, () => GlobalKey()), number: s.number, height: _boxHeight)
+                                          ? _PendingBox(key: _matchKeys.putIfAbsent(s.key, () => GlobalKey()), number: s.number, height: _boxHeight, feeders: feederLabels(s))
                                           : _MatchBox(
                                               key: _matchKeys.putIfAbsent(s.key, () => GlobalKey()),
                                               match: s.match!,
                                               height: _boxHeight,
+                                              feeders: feederLabels(s),
                                               highlightedPlayerId: _highlightedPlayerId,
                                               onTapPlayer: _toggleHighlight,
                                             ),
@@ -348,7 +358,8 @@ class _BracketTreeViewState extends State<BracketTreeView> with SingleTickerProv
 class _PendingBox extends StatelessWidget {
   final int number;
   final double height;
-  const _PendingBox({super.key, required this.number, required this.height});
+  final (String, String) feeders;
+  const _PendingBox({super.key, required this.number, required this.height, this.feeders = ("Por definir", "Por definir")});
 
   @override
   Widget build(BuildContext context) {
@@ -363,7 +374,7 @@ class _PendingBox extends StatelessWidget {
           const SizedBox(height: 6),
           ClipRRect(
             borderRadius: BorderRadius.circular(Panel.radius),
-            child: const Column(children: [_ByeRow(tinted: false, label: "Por definir"), _ByeRow(tinted: true, label: "Por definir")]),
+            child: Column(children: [_ByeRow(tinted: false, label: feeders.$1), _ByeRow(tinted: true, label: feeders.$2)]),
           ),
         ],
       ),
@@ -429,11 +440,13 @@ class _MatchBox extends StatelessWidget {
   final double height;
   final String? highlightedPlayerId;
   final void Function(String? id) onTapPlayer;
+  final (String, String) feeders;
 
   const _MatchBox({
     super.key,
     required this.match,
     required this.height,
+    this.feeders = ("Por definir", "Por definir"),
     this.highlightedPlayerId,
     required this.onTapPlayer,
   });
@@ -470,7 +483,7 @@ class _MatchBox extends StatelessWidget {
               child: Column(
                 children: [
                   byePlayer1 || match.player1Id.isEmpty
-                      ? _ByeRow(tinted: false, label: byePlayer1 ? "BYE" : "Por definir")
+                      ? _ByeRow(tinted: false, label: byePlayer1 ? "BYE" : feeders.$1)
                       : _PlayerRow(
                           idUser: match.player1Id,
                           name: match.player1Name,
@@ -482,7 +495,7 @@ class _MatchBox extends StatelessWidget {
                           onTap: () => onTapPlayer(match.player1Id),
                         ),
                   byePlayer2 || match.player2Id.isEmpty
-                      ? _ByeRow(tinted: true, label: byePlayer2 ? "BYE" : "Por definir")
+                      ? _ByeRow(tinted: true, label: byePlayer2 ? "BYE" : feeders.$2)
                       : _PlayerRow(
                           idUser: match.player2Id,
                           name: match.player2Name,
@@ -605,6 +618,7 @@ class _PlayerRow extends StatelessWidget {
                 ],
               ),
             ),
+            if (score != null) ...[
             const SizedBox(width: 6),
             Container(
               width: 26,
@@ -619,7 +633,7 @@ class _PlayerRow extends StatelessWidget {
                         : AppColors.scorifySurface2,
               ),
               child: Text(
-                score?.toString() ?? "-",
+                score.toString(),
                 style: TextStyle(
                   fontFamily: AppTypography.body,
                   fontSize: 14,
@@ -632,6 +646,7 @@ class _PlayerRow extends StatelessWidget {
                 ),
               ),
             ),
+            ],
           ],
         ),
       ),

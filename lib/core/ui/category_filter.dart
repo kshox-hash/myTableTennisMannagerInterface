@@ -117,6 +117,9 @@ Future<({T value})?> showOptionsSheet<T>(
   required String title,
   required List<({T value, String label})> options,
   required T selected,
+  /// Opciones bloqueadas: se ven en gris con candado y [disabledHint], no se eligen.
+  bool Function(T value)? isDisabled,
+  String? disabledHint,
 }) {
   return showModalBottomSheet<({T value})>(
     context: context,
@@ -143,6 +146,20 @@ Future<({T value})?> showOptionsSheet<T>(
                 padding: const EdgeInsets.only(bottom: 8),
                 children: [
                   for (final o in options)
+                    if (isDisabled?.call(o.value) ?? false)
+                      ListTile(
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+                        enabled: false,
+                        title: Text(o.label, style: TextStyle(fontSize: 16, color: AppColors.scorifyTextFaint, fontWeight: FontWeight.w500)),
+                        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.lock_outline_rounded, size: 14, color: AppColors.scorifyTextFaint),
+                          if (disabledHint != null) ...[
+                            const SizedBox(width: 4),
+                            Text(disabledHint, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.scorifyTextFaint)),
+                          ],
+                        ]),
+                      )
+                    else
                     ListTile(
                       contentPadding: const EdgeInsets.symmetric(horizontal: 20),
                       selected: o.value == selected,
