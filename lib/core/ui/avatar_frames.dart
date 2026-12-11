@@ -86,10 +86,33 @@ const _granAmistoso = AvatarFrame(
   ],
 );
 
+// MYTTM Oficial (igual que la web): la M arriba, paletas a los costados,
+// flechas y cristales. Marco libre: todos lo tienen.
+const _myttmPaletas = AvatarFrame(
+  name: 'MYTTM Oficial',
+  asset: 'assets/images/frame_myttm_paletas.webp',
+  front: 'assets/images/frame_myttm_paletas_front.webp',
+  holeW: 0.63,
+  holeH: 0.63,
+  holeY: 0.503,
+  glow: Color(0xFF2FD3F0),
+  sparks: [
+    (0.50, 0.852, 0.2, 0.12, 3), // gema de abajo
+    (0.80, 0.22, 0.2, 0.06, 3), // cristales de arriba a la derecha
+    (0.89, 0.33, 1.5, 0.05, 3),
+    (0.08, 0.38, 0.9, 0.05, 3), // cristales izquierdos
+    (0.16, 0.77, 2.3, 0.06, 3), // cristales de abajo
+    (0.85, 0.63, 1.1, 0.05, 2),
+    (0.20, 0.18, 2.8, 0.05, 2), // flechas
+    (0.86, 0.80, 0.5, 0.05, 2),
+  ],
+);
+
 /// Marcos por id (el mismo id que guarda el servidor).
 const _frames = <String, AvatarFrame>{
   'cordillera': _cordillera,
   'gran_amistoso': _granAmistoso,
+  'myttm_paletas': _myttmPaletas,
 };
 
 /// El marco con ese id, o null si no hay marco o la app no lo conoce.
