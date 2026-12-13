@@ -1,6 +1,7 @@
 import "package:myttmi/core/ui/page_lights.dart";
 import "package:myttmi/features/profile/presentation/player_search_dialog.dart";
 import "package:myttmi/features/player/presentation/account_link_dialog.dart";
+import "package:myttmi/features/player/presentation/gift_inbox.dart";
 import "package:myttmi/features/shell/settings_screen.dart";
 import "package:myttmi/features/referee/referee_scan_screen.dart";
 import "package:myttmi/features/shell/section_hubs.dart";
@@ -55,7 +56,7 @@ class _AppShellState extends State<AppShell>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
       Celebrations.check(context);
-      AccountLinks.check(context);
+      _checkPrompts();
     }
   }
 
@@ -299,7 +300,13 @@ class _AppShellState extends State<AppShell>
     final now = NotificationPopups.unread.value;
     final grew = now > _lastUnread;
     _lastUnread = now;
-    if (grew && mounted) AccountLinks.check(context);
+    if (grew && mounted) _checkPrompts();
+  }
+
+  /// "¿Eres tú?" y después los regalos: de a una ventana.
+  Future<void> _checkPrompts() async {
+    await AccountLinks.check(context);
+    if (mounted) await GiftInbox.check(context);
   }
 
   @override
@@ -323,7 +330,7 @@ class _AppShellState extends State<AppShell>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Future.delayed(const Duration(milliseconds: 1200), () {
         if (mounted) Celebrations.check(context);
-        if (mounted) AccountLinks.check(context);
+        if (mounted) _checkPrompts();
       });
     });
     _loadMe();

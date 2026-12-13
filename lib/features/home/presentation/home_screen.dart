@@ -1,3 +1,4 @@
+import "package:myttmi/features/player/presentation/gift_inbox.dart";
 import "package:myttmi/core/ui/prism_background.dart";
 import "package:myttmi/core/ui/page_lights.dart";
 import "package:myttmi/features/shell/section_hubs.dart";
@@ -97,6 +98,13 @@ class _HomeScreenState extends State<HomeScreen>
     });
     NotificationPopups.unread.addListener(_onUnreadChanged);
     TournamentApi.enrollmentsChanged.addListener(_onEnrollmentsChanged);
+    GiftInbox.framesChanged.addListener(_onFramesChanged);
+  }
+
+  // Se puso un marco que le regalaron: se ve al tiro en el cartel.
+  void _onFramesChanged() {
+    final me = CurrentUser.me.value;
+    if (mounted && me != null) setState(() => _profile = me);
   }
 
   // Te inscribiste o anulaste una inscripción (en cualquier pantalla): el
@@ -137,6 +145,7 @@ class _HomeScreenState extends State<HomeScreen>
     _liveTimer?.cancel();
     NotificationPopups.unread.removeListener(_onUnreadChanged);
     TournamentApi.enrollmentsChanged.removeListener(_onEnrollmentsChanged);
+    GiftInbox.framesChanged.removeListener(_onFramesChanged);
     super.dispose();
   }
 

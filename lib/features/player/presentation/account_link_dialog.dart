@@ -10,8 +10,8 @@ import "package:myttmi/core/helpers/text_format.dart";
 import "package:myttmi/core/storage/session_storage.dart";
 import "package:myttmi/core/ui/prompt_sheet.dart";
 import "package:myttmi/core/ui/avatar_frames.dart";
-import "package:myttmi/core/ui/user_avatar.dart";
 import "package:myttmi/core/ui/app_toast.dart";
+import "package:myttmi/features/player/presentation/gift_inbox.dart";
 import "package:myttmi/features/tournament/api/tournament_api.dart";
 
 /// "¿Eres tú?": la mesa de control quiere enlazar a un inscrito a mano con
@@ -56,12 +56,11 @@ class AccountLinks {
         final answered = await PromptSheet.show<bool>(context, builder: (_) => _AccountLinkDialog(request: r));
         if (answered != true) _postponed.add(r["id_request"].toString());
         // Al vincular se ganó el marco de regalo del campeonato: se festeja.
-        final frame = avatarFrameOf(_gift);
+        final frameId = _gift;
+        final frame = avatarFrameOf(frameId);
         _gift = null;
         if (frame != null && context.mounted) {
-          final me = await SessionStorage().getUserId();
-          if (!context.mounted) return;
-          await PromptSheet.show<void>(context, builder: (ctx) => _GiftFrameSheet(frame: frame, userId: me));
+          await showFrameGift(context, frame, frameId!);
         }
       }
     } catch (_) {
@@ -197,27 +196,6 @@ class _AccountLinkDialogState extends State<_AccountLinkDialog> {
       onSecondary: () => _reply(false),
       busy: _sending,
       footnote: "Desliza hacia abajo para responder después.",
-    );
-  }
-}
-
-/// Festejo: al vincular la cuenta se ganó el marco de regalo del campeonato
-/// (ej. Interclubes Cordillera). Su foto dentro del marco animado, grande.
-class _GiftFrameSheet extends StatelessWidget {
-  final AvatarFrame frame;
-  final String? userId;
-  const _GiftFrameSheet({required this.frame, this.userId});
-
-  @override
-  Widget build(BuildContext context) {
-    return PromptSheet(
-      icon: Icons.card_giftcard_rounded,
-      hero: FramedAvatar(frame: frame, size: 190, avatar: (s) => UserAvatar(userId: userId, size: s)),
-      eyebrow: "Regalo",
-      title: "¡Te ganaste el marco ${frame.name}!",
-      message: "Ya lo llevas puesto: lo ven todos en tu ficha y en el cartel del partido. Puedes sacártelo cuando quieras en Mi perfil → Mis marcos.",
-      primaryLabel: "¡Genial!",
-      onPrimary: () => Navigator.pop(context),
     );
   }
 }

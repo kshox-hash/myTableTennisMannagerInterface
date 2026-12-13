@@ -1,3 +1,4 @@
+import "package:myttmi/features/player/presentation/gift_inbox.dart";
 import "package:myttmi/features/home/widget/home_layout.dart" show CountryFlag;
 import "package:myttmi/core/ui/player_face.dart";
 import "package:myttmi/core/ui/page_lights.dart";
@@ -63,10 +64,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void initState() {
     super.initState();
     future = api.getMe();
+    GiftInbox.framesChanged.addListener(_onFramesChanged);
     _loadAchievements();
     _playerApi.getPerformance().then((p) {
       if (mounted) setState(() => _wins = p.matches.won);
     }).catchError((_) {});
+  }
+
+  // Le llegó un regalo mirando su perfil: aparece en "Mis marcos".
+  void _onFramesChanged() {
+    final me = CurrentUser.me.value;
+    if (mounted && me != null) setState(() => future = Future.value(me));
   }
 
   Future<void> _loadAchievements() async {
@@ -82,6 +90,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   void dispose() {
+    GiftInbox.framesChanged.removeListener(_onFramesChanged);
     _firstNameCtrl.dispose();
     _lastNameCtrl.dispose();
     _countryCtrl.dispose();

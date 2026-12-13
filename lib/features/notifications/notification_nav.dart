@@ -1,6 +1,7 @@
 import "package:myttmi/features/player/presentation/celebration_dialog.dart";
 import "package:flutter/material.dart";
 import "package:myttmi/features/player/presentation/account_link_dialog.dart";
+import "package:myttmi/features/player/presentation/gift_inbox.dart";
 import "package:myttmi/features/tournament/api/tournament_api.dart";
 import "package:myttmi/features/notifications/models/notification_model.dart";
 import "package:myttmi/routes/app_routes.dart";
@@ -18,6 +19,13 @@ void openNotification(NavigatorState nav, AppNotification n) {
   // "¿Eres tú?": aceptar o rechazar que enlacen la cuenta.
   if (n.type == "account_link_request") {
     AccountLinks.check(nav.context, force: true);
+    return;
+  }
+  // Regalo: sale la caja; si ya se abrió, está en "Mis marcos".
+  if (n.type == "gift_received") {
+    GiftInbox.check(nav.context).then((shown) {
+      if (!shown && nav.mounted) nav.pushNamed(AppRoutes.profile);
+    });
     return;
   }
   // "Te toca arbitrar": directo a la pantalla para anotar.

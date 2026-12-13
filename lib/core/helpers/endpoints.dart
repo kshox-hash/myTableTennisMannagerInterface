@@ -57,6 +57,8 @@ class Endpoints {
 
   // DASHBOARD / ENROLLMENTS PROPIAS
   static const playerDashboard = "$base/player/dashboard";
+  /// Regalos sin abrir (marcos que mandó el superadmin).
+  static const myGifts = "$base/player/me/gifts";
   static const playerCelebrations = "$base/player/me/celebrations";
   static const playerPerformance = "$base/player/me/performance";
   static String playerCelebrationDismiss(String id) => "$base/player/me/celebrations/$id/dismiss";
