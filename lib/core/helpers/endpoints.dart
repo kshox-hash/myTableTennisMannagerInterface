@@ -58,7 +58,6 @@ class Endpoints {
   // DASHBOARD / ENROLLMENTS PROPIAS
   static const playerDashboard = "$base/player/dashboard";
   static const playerCelebrations = "$base/player/me/celebrations";
-  static const playerLiveSummary = "$base/player/me/live-summary";
   static const playerPerformance = "$base/player/me/performance";
   static String playerCelebrationDismiss(String id) => "$base/player/me/celebrations/$id/dismiss";
   static const myEnrollments = "$base/player/my-enrollments";
@@ -72,6 +71,7 @@ class Endpoints {
   static const lookupPlayerByEmail = "$base/users/lookup";
   static const findPlayers = "$base/users/find";
   static String userProfile(String userId) => "$base/users/$userId/profile";
+  static String publicPlayerCard(String userId) => "$base/users/$userId/public-card";
 
   // CLUBES — selector al registrarse / desde Perfil, pide unirse con una
   // solicitud que confirma el admin dueño del club (mismo flujo que

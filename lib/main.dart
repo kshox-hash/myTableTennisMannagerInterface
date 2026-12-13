@@ -32,7 +32,6 @@ Future<void> main() async {
   await FavoriteMatches.load();
   await ResponseCache.init();
   DeepLinks.init();
-  await AppColors.loadTheme();
   runApp(const MyApp());
 }
 
@@ -41,18 +40,9 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Modo claro / oscuro (Ajustes › Apariencia): al cambiarlo se rearma la
-    // app entera con la paleta nueva (los colores de AppColors dependen del modo).
-    return ValueListenableBuilder<bool>(
-      valueListenable: AppColors.light,
-      builder: (context, light, _) => _app(light),
-    );
-  }
-
-  Widget _app(bool light) {
-    final brightness = light ? Brightness.light : Brightness.dark;
+    // Solo modo oscuro, como la web del jugador.
+    const brightness = Brightness.dark;
     return MaterialApp(
-      key: ValueKey(light),
       title: "MyTTM",
       debugShowCheckedModeBanner: false,
       // Base oscura acorde al sistema "Marcador" — antes era el
@@ -102,14 +92,7 @@ class MyApp extends StatelessWidget {
         // AnnotatedRegion: mantiene las barras transparentes en todas las
         // pantallas (algunos widgets de Material las vuelven a pintar).
         return AnnotatedRegion<SystemUiOverlayStyle>(
-          // Íconos de la barra de estado oscuros sobre el fondo claro.
-          value: light
-              ? kSystemBars.copyWith(
-                  statusBarIconBrightness: Brightness.dark,
-                  statusBarBrightness: Brightness.light,
-                  systemNavigationBarIconBrightness: Brightness.dark,
-                )
-              : kSystemBars,
+          value: kSystemBars,
           child: MediaQuery(
             data: mq.copyWith(textScaler: mq.textScaler.clamp(minScaleFactor: 0.9, maxScaleFactor: 1.25)),
             child: child!,

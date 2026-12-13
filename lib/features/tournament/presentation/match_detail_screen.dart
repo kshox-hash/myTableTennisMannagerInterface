@@ -1,3 +1,6 @@
+import "package:myttmi/routes/app_routes.dart";
+import "package:myttmi/core/ui/player_face.dart";
+import "package:myttmi/core/ui/page_lights.dart";
 import "package:myttmi/features/home/widget/ef_nav_bar.dart";
 import "package:myttmi/core/ui/edge_to_edge.dart";
 import "package:myttmi/core/ui/effects.dart";
@@ -114,6 +117,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     return Scaffold(
       backgroundColor: AppColors.scorifyBg,
       body: PrismBackground(
+        lights: PageLights.duelo,
         // Sin margen abajo: la barra de navegación flota sobre el contenido.
         child: SafeArea(
           bottom: false,
@@ -261,29 +265,51 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 for (final p in [
-                                  (id: m.player1Id, name: m.player1Name, club: m.player1Club, won: played && m.winnerId != null && m.winnerId == m.player1Id),
-                                  (id: m.player2Id, name: m.player2Name, club: m.player2Club, won: played && m.winnerId != null && m.winnerId == m.player2Id),
+                                  (id: m.player1Id, name: m.player1Name, club: m.player1Club, seed: m.player1Seed, url: m.player1AvatarUrl, frame: m.player1AvatarFrame, won: played && m.winnerId != null && m.winnerId == m.player1Id),
+                                  (id: m.player2Id, name: m.player2Name, club: m.player2Club, seed: m.player2Seed, url: m.player2AvatarUrl, frame: m.player2AvatarFrame, won: played && m.winnerId != null && m.winnerId == m.player2Id),
                                 ])
                                   Expanded(
-                                    child: Column(children: [
-                                      UserAvatar(userId: p.id, size: 64),
-                                      const SizedBox(height: 10),
-                                      Text(p.name,
-                                          textAlign: TextAlign.center,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                              fontFamily: AppTypography.body,
-                                              fontSize: 15,
-                                              fontWeight: FontWeight.w700,
-                                              color: p.won ? AppColors.scorifyButterfly : AppColors.scorifyText)),
-                                      if ((p.club ?? "").trim().isNotEmpty) ...[
-                                        const SizedBox(height: 4),
-                                        Text(p.club!,
+                                    // Tocar al jugador abre su ficha.
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(Panel.radius),
+                                      onTap: p.id == null
+                                          ? null
+                                          : () => Navigator.pushNamed(context, AppRoutes.playerProfile, arguments: {"userId": p.id, "playerName": p.name}),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                                        child: Column(children: [
+                                          maybeHero(
+                                            p.id == null ? null : matchAvatarHeroTag(m.idMatch, p.id!),
+                                            PlayerFace(userId: p.id, url: p.url, frameId: p.frame, name: p.name),
+                                          ),
+                                          const SizedBox(height: 8),
+                                          Text.rich(
+                                            TextSpan(children: [
+                                              TextSpan(text: p.name),
+                                              if (p.seed != null)
+                                                TextSpan(text: " (${p.seed})", style: TextStyle(fontWeight: FontWeight.w400, color: textOnLights)),
+                                            ]),
                                             textAlign: TextAlign.center,
-                                            style: TextStyle(fontFamily: AppTypography.body, fontSize: 12, color: AppColors.scorifyTextMuted)),
-                                      ],
-                                    ]),
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                                fontFamily: AppTypography.body,
+                                                fontSize: 14,
+                                                height: 1.3,
+                                                fontWeight: FontWeight.w600,
+                                                color: p.won ? AppColors.scorifyButterfly : AppColors.scorifyText),
+                                          ),
+                                          if ((p.club ?? "").trim().isNotEmpty) ...[
+                                            const SizedBox(height: 3),
+                                            Text(p.club!.trim(),
+                                                textAlign: TextAlign.center,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, color: textOnLights)),
+                                          ],
+                                        ]),
+                                      ),
+                                    ),
                                   ),
                               ],
                             ),

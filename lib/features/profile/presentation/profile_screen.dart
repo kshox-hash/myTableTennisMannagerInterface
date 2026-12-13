@@ -1,3 +1,6 @@
+import "package:myttmi/features/home/widget/home_layout.dart" show CountryFlag;
+import "package:myttmi/core/ui/player_face.dart";
+import "package:myttmi/core/ui/page_lights.dart";
 import "package:myttmi/features/home/widget/ef_nav_bar.dart";
 import "package:myttmi/core/ui/edge_to_edge.dart";
 import "package:myttmi/core/ui/verified_badge.dart";
@@ -233,6 +236,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Scaffold(
       backgroundColor: AppColors.scorifyBg,
       body: PrismBackground(
+        lights: PageLights.perfil,
         // Sin margen abajo: la barra de navegación flota sobre la lista.
         child: SafeArea(
           bottom: false,
@@ -879,10 +883,8 @@ class _DuesCardState extends State<_DuesCard> {
   }
 }
 
-/// Cabecera del perfil: avatar grande, nombre, correo y chips, con el botón
-/// "Editar perfil" a mano (antes estaba al final de la pantalla).
-/// Carta de jugador: franja de color arriba, tu foto montada sobre ella,
-/// nombre, club y país, y tus números (torneos, victorias, títulos).
+/// Cabecera de Mi perfil: tu cara en grande (con tu marco), nombre, club y
+/// país, tus números y los botones de editar y ver la ficha pública.
 class _ProfileHero extends StatelessWidget {
   final UserProfile profile;
   final PlayerStats? stats;
@@ -896,76 +898,59 @@ class _ProfileHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = profile;
     final won = wins ?? stats?.matchesWon ?? 0;
-    Widget stat(String value, String label) => Expanded(
+    final country = (p.country ?? "").trim();
+    Widget stat(String value, String label, {bool highlight = false}) => Expanded(
           child: Column(children: [
-            Text(value, style: TextStyle(fontFamily: AppTypography.display, fontSize: 26, height: 1, fontWeight: FontWeight.w800, color: AppColors.scorifyText)),
+            Text(value,
+                style: TextStyle(
+                    fontFamily: AppTypography.display,
+                    fontSize: 32,
+                    height: 1,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    // Con títulos, en dorado (como la web).
+                    color: highlight ? const Color(0xFFD99A2B) : AppColors.scorifyText)),
             const SizedBox(height: 6),
             Text(label.toUpperCase(),
-                style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, letterSpacing: 0.8, fontWeight: FontWeight.w700, color: AppColors.scorifyTextMuted)),
+                style: TextStyle(fontFamily: AppTypography.body, fontSize: 11, letterSpacing: 0.4, fontWeight: FontWeight.w600, color: textOnLights)),
           ]),
         );
-    Widget divider() => Container(width: 1, height: 34, color: AppColors.scorifyHairline);
+    Widget divider() => Container(width: 1, height: 44, color: AppColors.scorifyInk.withValues(alpha: 0.1));
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, 4, 0, 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        // Con marco de regalo (Interclubes Cordillera): el marco grande al
-        // medio y nombre, chip y club centrados debajo (como la web).
-        if (avatarFrameOf(p.avatarFrame) != null)
-          Column(children: [
-            FramedAvatar(
-              frame: avatarFrameOf(p.avatarFrame)!,
-              size: 200,
-              avatar: (s) => UserAvatar(userId: p.idUser, url: p.avatarUrl, size: s),
-            ),
-            const SizedBox(height: 6),
-            Text(p.displayName,
-                textAlign: TextAlign.center,
-                style: TextStyle(fontFamily: AppTypography.display, fontSize: 23, height: 1.15, fontWeight: FontWeight.w800, color: AppColors.scorifyText)),
-            if ((p.club ?? "").trim().isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(Icons.shield_outlined, size: 15, color: AppColors.scorifyTextMuted),
+        // Igual que Ver rival: la cara grande al medio y todo centrado debajo.
+        Center(child: PlayerFace(userId: p.idUser, url: p.avatarUrl, frameId: p.avatarFrame, name: p.displayName)),
+        const SizedBox(height: 8),
+        Text(p.displayName,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontFamily: AppTypography.display, fontSize: 20, height: 1.2, fontWeight: FontWeight.w700, color: AppColors.scorifyText)),
+        const SizedBox(height: 4),
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 16,
+          runSpacing: 4,
+          children: [
+            PlayerClubLine(club: p.club, verified: p.clubVerified),
+            if (country.isNotEmpty)
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                CountryFlag(country: country, size: 14),
                 const SizedBox(width: 6),
-                Flexible(child: Text(p.club!.trim(), style: AppTypography.bodyMuted.copyWith(fontSize: 14))),
-                if (p.clubVerified) ...[const SizedBox(width: 6), const VerifiedBadge(size: 15)],
+                Text(country, style: TextStyle(fontFamily: AppTypography.body, fontSize: 13, color: textOnLights)),
               ]),
-            ],
-          ])
-        else
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.scorifyInput),
-            child: UserAvatar(userId: p.idUser, url: p.avatarUrl, size: 88),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const SizedBox(height: 10),
-              Text(p.displayName,
-                  style: TextStyle(fontFamily: AppTypography.display, fontSize: 23, height: 1.15, fontWeight: FontWeight.w800, color: AppColors.scorifyText)),
-              if ((p.club ?? "").trim().isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Row(children: [
-                  Icon(Icons.shield_outlined, size: 15, color: AppColors.scorifyTextMuted),
-                  const SizedBox(width: 6),
-                  Flexible(child: Text(p.club!.trim(), style: AppTypography.bodyMuted.copyWith(fontSize: 14))),
-                  if (p.clubVerified) ...[const SizedBox(width: 6), const VerifiedBadge(size: 15)],
-                ]),
-              ],
-            ]),
-          ),
-        ]),
-        const SizedBox(height: 18),
-        Divider(height: 1, thickness: 1, color: AppColors.scorifyHairline),
-        const SizedBox(height: 16),
+          ],
+        ),
+        const SizedBox(height: 24),
+        Divider(height: 1, thickness: 1, color: AppColors.scorifyInk.withValues(alpha: 0.1)),
+        const SizedBox(height: 20),
         Row(children: [
           stat(tournaments == null ? "—" : "$tournaments", "Torneos"),
           divider(),
           stat(stats == null ? "—" : "$won", "Victorias"),
           divider(),
-          stat(titles == null ? "—" : "$titles", "Títulos"),
+          stat(titles == null ? "—" : "$titles", "Títulos", highlight: (titles ?? 0) > 0),
         ]),
         const SizedBox(height: 18),
         AppButton(label: "Editar perfil", icon: Icons.edit_outlined, onPressed: onEdit, height: 44),

@@ -5,32 +5,35 @@ import "package:myttmi/core/constants/app_typography.dart";
 import "package:myttmi/features/notifications/notification_popups.dart";
 
 /// Barra de arriba: ☰ a la izquierda, el logo con "MYTTM" al centro y, a la
-/// derecha, el modo claro/oscuro (sol/luna) y la campana de notificaciones
-/// con su punto rojo. Va fija sobre todas las pantallas de la app (pestañas y las que
-/// se abren desde ellas).
+/// derecha, la campana de notificaciones con su punto rojo. Va encima de todas
+/// las pantallas (pestañas y las que se abren desde ellas) y es transparente,
+/// como la web: las luces del fondo llegan hasta el borde de la pantalla. Al
+/// bajar toma color ([solid]) para que el contenido no se corte en el aire.
 class WebTopBar extends StatelessWidget {
+  /// Alto sin contar la barra de estado del teléfono.
+  static const double height = 58;
+
   final VoidCallback? onMenu;
   final VoidCallback? onNotifications;
   final double topInset;
-  const WebTopBar({super.key, this.onMenu, this.onNotifications, this.topInset = 0});
+  final bool solid;
+  const WebTopBar({super.key, this.onMenu, this.onNotifications, this.topInset = 0, this.solid = false});
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: AppColors.light,
-      builder: (context, light, _) => Container(
-        padding: EdgeInsets.only(top: topInset),
-        decoration: BoxDecoration(
-          color: AppColors.scorifyNavbar,
-        ),
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      padding: EdgeInsets.only(top: topInset),
+      color: solid ? const Color(0xFF04080C) : const Color(0x0004080C),
+      // Material propio: la barra va encima del fondo, fuera del Scaffold.
+      child: Material(
+        type: MaterialType.transparency,
         child: SizedBox(
-          height: 58,
+          height: height,
           child: Row(
             children: [
               const SizedBox(width: 8),
               _BarIcon(icon: Icons.menu_rounded, label: "Menú", onTap: onMenu),
-              // Mismo ancho que el ícono de tema de la derecha: el logo queda al medio.
-              const SizedBox(width: 44),
               Expanded(
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -54,11 +57,6 @@ class WebTopBar extends StatelessWidget {
                     ),
                   ],
                 ),
-              ),
-              _BarIcon(
-                icon: light ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
-                label: light ? "Modo oscuro" : "Modo claro",
-                onTap: () => AppColors.setLight(!light),
               ),
               // Campana con un punto rojo si hay notificaciones sin leer.
               ValueListenableBuilder<int>(

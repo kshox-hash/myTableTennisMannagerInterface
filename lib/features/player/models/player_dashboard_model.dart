@@ -33,6 +33,9 @@ class PlayerNextMatch {
   final int? blockingTableNumber;
   /// Hora planificada por el organizador (programación de mesas), si la hay.
   final DateTime? scheduledStartAt;
+  /// Partidos jugados antes contra este rival y cuántos gané.
+  final int h2hPlayed;
+  final int h2hWon;
 
   PlayerNextMatch({
     required this.idMatch,
@@ -57,12 +60,16 @@ class PlayerNextMatch {
     this.selfPending = false,
     this.blockingTableNumber,
     this.scheduledStartAt,
+    this.h2hPlayed = 0,
+    this.h2hWon = 0,
   });
 
   factory PlayerNextMatch.fromJson(Map<String, dynamic> json) {
     AvatarCache.rememberRow(json);
     return PlayerNextMatch(
       idMatch: (json["id_match"] ?? "").toString(),
+      h2hPlayed: intOrNull(json["h2h_played"]) ?? 0,
+      h2hWon: intOrNull(json["h2h_won"]) ?? 0,
       matchType: (json["match_type"] ?? "group").toString(),
       idCategory: (json["id_category"] ?? "").toString(),
       idTournament: (json["id_tournament"] ?? "").toString(),

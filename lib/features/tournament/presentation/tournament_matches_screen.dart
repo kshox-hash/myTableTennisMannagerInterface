@@ -1,3 +1,4 @@
+import "package:myttmi/core/ui/page_lights.dart";
 import "package:myttmi/core/ui/flat_tabs.dart";
 import "package:myttmi/core/helpers/search_text.dart";
 import "package:myttmi/features/home/widget/ef_nav_bar.dart";
@@ -271,6 +272,7 @@ class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> {
       child: Scaffold(
       backgroundColor: AppColors.scorifyBg,
       body: PrismBackground(
+        lights: _mode == _ViewMode.bracket ? PageLights.copa : PageLights.torneo,
         child: SafeArea(
           bottom: false,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

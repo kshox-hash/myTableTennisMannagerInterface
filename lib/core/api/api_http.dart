@@ -50,7 +50,7 @@ class _CountingClient extends http.BaseClient {
     // Las actualizaciones de fondo no cuentan como "cargando": si contaran,
     // el esqueleto taparía la pantalla que ya se mostró con lo último visto.
     final background = Zone.current[#apiBackground] == true;
-    if (!background) ApiActivity._started();
+    final activity = background ? 0 : ApiActivity._started();
     try {
       final res = await _inner.send(request).timeout(_timeout);
       if (res.statusCode == 304 && known != null) {
@@ -69,7 +69,7 @@ class _CountingClient extends http.BaseClient {
       return http.StreamedResponse(Stream.value(bytes), res.statusCode,
           request: request, headers: res.headers, reasonPhrase: res.reasonPhrase, contentLength: bytes.length);
     } finally {
-      if (!background) ApiActivity._finished();
+      ApiActivity._finished(activity);
     }
   }
 
@@ -217,25 +217,24 @@ class ApiFreshness {
 class ApiActivity {
   ApiActivity._();
 
-  static int _inFlight = 0;
+  // Numerados: cada pantalla espera solo los pedidos que empezaron después de
+  // abrirla (los de la pantalla de atrás no la demoran).
+  static final _inFlight = <int>{};
   static int _startedCount = 0;
 
-  static void _started() {
-    _inFlight++;
-    _startedCount++;
+  static int _started() {
+    _inFlight.add(++_startedCount);
+    return _startedCount;
   }
 
-  static void _finished() {
-    if (_inFlight > 0) _inFlight--;
-  }
+  static void _finished(int id) => _inFlight.remove(id);
 
   /// Espera a que la pantalla recién armada termine de traer sus datos:
   /// hasta que no quede ningún pedido en curso (un instante seguido, por si
-  /// encadena otro), o [max] como tope (corto: el toque responde rápido y,
-  /// si el servidor tarda, la pantalla entra con su esqueleto). Si en los
+  /// encadena otro), o [max] como tope. Si en los
   /// primeros ~80 ms no pidió
   /// nada, no espera más (pantallas sin datos del servidor).
-  static Future<void> settle({Duration max = const Duration(milliseconds: 350)}) async {
+  static Future<void> settle({required Duration max}) async {
     final sw = Stopwatch()..start();
     final startedBefore = _startedCount;
     await SchedulerBinding.instance.endOfFrame;
@@ -243,7 +242,7 @@ class ApiActivity {
     while (sw.elapsedMilliseconds < max.inMilliseconds) {
       final any = _startedCount > startedBefore;
       if (!any && sw.elapsedMilliseconds >= 80) return;
-      if (any && _inFlight == 0) {
+      if (any && !_inFlight.any((id) => id > startedBefore)) {
         if (quietSince < 0) quietSince = sw.elapsedMilliseconds;
         if (sw.elapsedMilliseconds - quietSince >= 30) break;
       } else {

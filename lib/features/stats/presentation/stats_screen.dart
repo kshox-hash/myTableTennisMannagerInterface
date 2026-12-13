@@ -1,7 +1,7 @@
 import "package:myttmi/core/ui/edge_to_edge.dart";
 import 'package:myttmi/core/ui/panel_style.dart';
 import "package:myttmi/features/home/widget/ef_nav_bar.dart";
-import 'package:myttmi/core/ui/page_skeleton.dart';
+import 'package:myttmi/core/ui/app_loading.dart';
 import 'package:myttmi/core/ui/stagger_in.dart';
 import 'package:myttmi/core/ui/stat_gauge.dart';
 import 'package:myttmi/core/ui/section_card.dart';
@@ -127,7 +127,7 @@ class _StatsScreenState extends State<StatsScreen> with TabAutoRefreshMixin<Stat
 
   @override
   Widget build(BuildContext context) {
-    if (!_loadedOnce) return const PageSkeleton();
+    if (!_loadedOnce) return const AppLoading();
     final s = _stats;
     // Toda la pantalla con los mismos números: los reales del servidor si
     // llegaron; si no, la tabla de estadísticas guardada.

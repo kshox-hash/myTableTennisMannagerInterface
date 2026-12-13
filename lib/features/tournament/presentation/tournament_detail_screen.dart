@@ -1,3 +1,4 @@
+import "package:myttmi/core/ui/page_lights.dart";
 import "package:myttmi/core/ui/flat_tabs.dart";
 import "package:myttmi/features/home/widget/ef_nav_bar.dart";
 import "package:myttmi/core/api/api_http.dart";
@@ -540,6 +541,7 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
     return Scaffold(
       backgroundColor: AppColors.scorifyBg,
       body: PrismBackground(
+        lights: PageLights.torneo,
         child: SafeArea(
           bottom: false,
           child: !_participantsLoaded

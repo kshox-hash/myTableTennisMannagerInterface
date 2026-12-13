@@ -1,3 +1,4 @@
+import "package:myttmi/core/ui/page_lights.dart";
 import "package:myttmi/core/ui/effects.dart";
 import "package:myttmi/core/constants/match_status_labels.dart";
 import "package:myttmi/core/ui/motion.dart";
@@ -104,6 +105,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     return Scaffold(
       backgroundColor: AppColors.scorifyBg,
       body: PrismBackground(
+        lights: PageLights.arena,
         child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),

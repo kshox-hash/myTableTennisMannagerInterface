@@ -1,3 +1,4 @@
+import "package:myttmi/core/ui/page_lights.dart";
 import "package:myttmi/core/ui/edge_to_edge.dart";
 import "package:myttmi/features/shell/app_shell.dart";
 import "package:myttmi/features/home/widget/ef_nav_bar.dart";
@@ -99,6 +100,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     return Scaffold(
       backgroundColor: AppColors.scorifyBg,
       body: PrismBackground(
+        lights: PageLights.juego,
         child: SafeArea(
           bottom: false,
           child: Padding(

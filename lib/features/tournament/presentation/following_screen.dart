@@ -1,3 +1,4 @@
+import "package:myttmi/core/ui/page_lights.dart";
 import "package:myttmi/features/shell/section_hubs.dart";
 import "package:myttmi/features/home/widget/ef_nav_bar.dart";
 import "package:flutter/material.dart";
@@ -179,7 +180,7 @@ class _FollowingScreenState extends State<FollowingScreen> {
     if (widget.embedded) return list;
     return Scaffold(
       backgroundColor: AppColors.scorifyBg,
-      body: PrismBackground(child: SafeArea(child: list)),
+      body: PrismBackground(lights: PageLights.campeonatos, child: SafeArea(child: list)),
     );
   }
 }

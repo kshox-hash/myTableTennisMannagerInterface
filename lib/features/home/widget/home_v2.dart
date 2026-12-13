@@ -1,3 +1,4 @@
+import "package:myttmi/core/ui/player_face.dart";
 import "package:myttmi/core/ui/edge_to_edge.dart";
 import "package:myttmi/core/ui/motion.dart";
 import "package:flutter/services.dart";
@@ -7,8 +8,6 @@ import "package:myttmi/core/ui/top_header.dart";
 import "package:myttmi/core/ui/stat_gauge.dart";
 
 import "package:flutter/material.dart";
-import "package:myttmi/core/ui/avatar_cache.dart";
-import "package:myttmi/core/ui/avatar_frames.dart";
 import "package:myttmi/core/constants/app_colors.dart";
 import "package:myttmi/core/constants/app_typography.dart";
 import "package:myttmi/core/ui/app_button.dart";
@@ -341,144 +340,22 @@ class HomeMatchCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Marco de regalo (Interclubes Cordillera): si alguno de los dos lo tiene,
-    // los dos lugares usan el alto del marco para que los nombres calcen.
-    const frameSize = 150.0;
-    final anyFrame = avatarFrameOf(myFrame) != null || avatarFrameOf(opponentFrame) != null;
-    Widget face(String? id, String? url, String name, double size) =>
-        (url ?? '').trim().isNotEmpty || AvatarCache.urlFor(id) != null
-            ? UserAvatar(userId: id, url: url, size: size)
-            : Container(
-                width: size,
-                height: size,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: _mint.withValues(alpha: 0.15)),
-                child: Text(name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase(),
-                    style: TextStyle(fontFamily: 'Montserrat', fontSize: size * 0.41, fontWeight: FontWeight.w700, color: _mint)),
-              );
-    Widget avatarOf(String? id, String? url, String name) {
-      final frame = avatarFrameOf(id == myId ? myFrame : opponentFrame);
-      if (frame != null) {
-        // Foco de luz detrás del marco: presentación de jugadores (como la web).
-        return SizedBox(
-          width: frameSize,
-          height: frameSize,
-          child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-            Positioned(
-              left: -frameSize * 0.12,
-              right: -frameSize * 0.12,
-              top: -frameSize * 0.12,
-              bottom: -frameSize * 0.12,
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(colors: [_mint.withValues(alpha: 0.16), _mint.withValues(alpha: 0)]),
-                  ),
-                ),
-              ),
-            ),
-            FramedAvatar(frame: frame, size: frameSize, avatar: (s) => face(id, url, name, s)),
-          ]),
-        );
-      }
-      final plain = face(id, url, name, 56);
-      return anyFrame ? SizedBox(height: frameSize, child: Center(child: plain)) : plain;
-    }
-
-    Widget player(String? id, String? url, String name, String? club, {VoidCallback? onTap}) => InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(Panel.radius),
-      // Foto arriba y nombre debajo, todo centrado a su lado del "VS".
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Plano (como la web): sin anillo; sin foto, círculo celeste
-          // suave con la inicial.
-          maybeHero(
-            matchId != null && id != null ? matchAvatarHeroTag(matchId!, id) : null,
-            avatarOf(id, url, name),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: _t(14, w: FontWeight.w600),
-          ),
-          if ((club ?? "").trim().isNotEmpty)
-            Text(
-              club!.trim(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: _t(11, c: AppColors.scorifyTextMuted),
-            ),
-        ],
-      ),
-    );
-    // Panel tipo "ficha": etiqueta en mayúsculas con su bajada a la
-    // izquierda y el dato en una caja oscura con filete a la derecha.
-    Widget field(String label, String hint, String value) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 7),
-      child: Row(
-        children: [
-          Expanded(
-            flex: 4,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: _t(13, w: FontWeight.w700, ls: 0.3)),
-                const SizedBox(height: 1),
-                Text(hint, style: _t(9.5, c: AppColors.scorifyTextMuted, ls: 0.3)),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            flex: 6,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 34),
-              alignment: Alignment.centerLeft,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              // Caja de dato: gris casi negro neutro y liso, filete gris.
-              decoration: BoxDecoration(
-                color: Panel.field,
-                borderRadius: BorderRadius.circular(Panel.buttonRadius),
-              ),
-              child: Text(value, maxLines: 2, overflow: TextOverflow.ellipsis, style: _t(12.5, w: FontWeight.w500, h: 1.25)),
-            ),
-          ),
-        ],
-      ),
-    );
-    Widget divider() => Container(height: 1, color: AppColors.scorifyCardBorder.withValues(alpha: 0.7));
-
-    // Panel medido de la referencia: filete verde azulado oscuro alrededor,
-    // línea encendida de 1 px en el borde superior, franja de título gris
-    // neutra y, debajo de ella, una línea que pasa de gris en las puntas a
-    // verde azulado brillante al centro (con un halo de 2 px). El cuerpo
-    // baja de verde azulado muy oscuro a uno apenas más claro.
-    // Sin tarjeta (como la web): sobre el fondo, sin caja gris.
-    return SizedBox(
+    final soft = textOnLights;
+    // Sin tarjeta (como la web): va directo sobre la arena, con una línea abajo.
+    return DecoratedBox(
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.scorifyInk.withValues(alpha: 0.07)))),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Franja de título: gris neutro, mayúsculas espaciadas.
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 14, 12, 0),
-            child: Row(
-              children: [
-                Expanded(child: Text(tableNumber != null ? "A LA MESA" : "PRÓXIMO PARTIDO", style: _t(11, w: FontWeight.w800, c: AppColors.scorifySection, ls: 1.3))),
-                _LiveStatus(startsAt: startsAt, tableNumber: tableNumber),
-              ],
-            ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Expanded(child: Text(tableNumber != null ? "A LA MESA" : "PRÓXIMO PARTIDO", style: _t(12, w: FontWeight.w700, c: AppColors.scorifySection, ls: 0.6))),
+              _LiveStatus(startsAt: startsAt, tableNumber: tableNumber),
+            ],
           ),
-          // Línea bajo el título: gris en las puntas, encendida al centro.
-          const PanelGlowLine(),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            padding: const EdgeInsets.only(top: 12),
             child: Column(
               children: [
                 Text(
@@ -486,61 +363,51 @@ class HomeMatchCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
-                  style: _t(11, w: FontWeight.w600, c: AppColors.scorifyTextMuted, ls: 0.3),
+                  style: _t(12, w: FontWeight.w600, c: soft),
                 ),
-                const SizedBox(height: 14),
-                if (anyFrame)
-                  // Con marco (como la web): el "VS" va encima al centro, sin
-                  // quitarle ancho a los nombres, inclinado y con el degradado
-                  // de la marca, con una línea fina que separa los dos lados.
-                  Stack(
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(child: player(myId, myAvatarUrl, (myName ?? "").trim().isEmpty ? "Tú" : myName!, myClub)),
-                          const SizedBox(width: 12),
-                          Expanded(child: player(opponentId, opponentAvatarUrl, opponentName, opponentClub, onTap: onOpponent)),
-                        ],
-                      ),
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        top: 0,
-                        height: frameSize,
-                        child: IgnorePointer(
-                          child: Column(children: [
-                            Expanded(child: Container(width: 1, decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [_mint.withValues(alpha: 0), _mint.withValues(alpha: 0.4)])))),
-                            ShaderMask(
-                              blendMode: BlendMode.srcIn,
-                              shaderCallback: (r) => AppColors.primaryButton.createShader(r),
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(0, 6, 4, 6),
-                                child: Text("VS", style: TextStyle(fontFamily: "Montserrat", fontSize: 21, height: 1.0, fontStyle: FontStyle.italic, fontWeight: FontWeight.w800, color: Colors.white)),
-                              ),
-                            ),
-                            Expanded(child: Container(width: 1, decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [_mint.withValues(alpha: 0.4), _mint.withValues(alpha: 0)])))),
-                          ]),
+                const SizedBox(height: 16),
+                // Los dos jugadores con el VS encima, al centro: no les quita
+                // ancho a los nombres.
+                Stack(
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: HomeVsSide(
+                            userId: myId,
+                            url: myAvatarUrl,
+                            frameId: myFrame,
+                            name: (myName ?? "").trim().isEmpty ? "Tú" : myName!,
+                            club: myClub,
+                            heroTag: matchId != null && myId != null ? matchAvatarHeroTag(matchId!, myId!) : null,
+                          ),
                         ),
-                      ),
-                    ],
-                  )
-                else
-                  Row(
-                    children: [
-                      Expanded(child: player(myId, myAvatarUrl, (myName ?? "").trim().isEmpty ? "Tú" : myName!, myClub)),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Text(
-                          "VS",
-                          style: _t(14, w: FontWeight.w600, c: AppColors.scorifyTextMuted),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: HomeVsSide(
+                            userId: opponentId,
+                            url: opponentAvatarUrl,
+                            frameId: opponentFrame,
+                            name: opponentName,
+                            club: opponentClub,
+                            heroTag: matchId != null && opponentId != null ? matchAvatarHeroTag(matchId!, opponentId!) : null,
+                            onTap: onOpponent,
+                          ),
                         ),
-                      ),
-                      Expanded(child: player(opponentId, opponentAvatarUrl, opponentName, opponentClub, onTap: onOpponent)),
-                    ],
-                  ),
+                      ],
+                    ),
+                    const Positioned(
+                      left: 0,
+                      right: 0,
+                      top: 0,
+                      height: PlayerFace.height,
+                      child: IgnorePointer(child: Center(child: BrandNumber("VS", size: 21))),
+                    ),
+                  ],
+                ),
                 if (h2h != null) ...[
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -551,40 +418,25 @@ class HomeMatchCard extends StatelessWidget {
                           h2h!,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: _t(12, c: AppColors.scorifyTextMuted),
+                          style: _t(12, c: soft),
                         ),
                       ),
                     ],
                   ),
                 ],
-                const SizedBox(height: 16),
+                const SizedBox(height: 20),
                 // Sin caja (como la web): la mesa en grande y la hora y el
                 // lugar en chico debajo.
-                Center(child: Text("MESA", style: _t(10, w: FontWeight.w800, c: AppColors.scorifyTextMuted, ls: 2.4))),
+                Center(child: Text("MESA", style: _t(10, w: FontWeight.w800, c: soft, ls: 2))),
                 Center(
                   child: tableNumber != null
                       // Con personalidad (como la web): grande, inclinado y con
                       // el degradado de la marca.
-                      ? ShaderMask(
-                          blendMode: BlendMode.srcIn,
-                          shaderCallback: (r) => AppColors.primaryButton.createShader(r),
-                          child: Padding(
-                            padding: const EdgeInsets.only(right: 10),
-                            child: Text("$tableNumber",
-                                style: TextStyle(
-                                    fontFamily: "Montserrat",
-                                    fontSize: 76,
-                                    height: 1.0,
-                                    letterSpacing: -2,
-                                    fontStyle: FontStyle.italic,
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white)),
-                          ),
-                        )
+                      ? BrandNumber("$tableNumber", size: 76, spacing: -2)
                       : Padding(
                           padding: const EdgeInsets.only(top: 4),
                           child: Text("Por definir",
-                              style: TextStyle(fontFamily: AppTypography.display, fontSize: 24, fontWeight: FontWeight.w800, color: AppColors.scorifyTextMuted)),
+                              style: TextStyle(fontFamily: AppTypography.display, fontSize: 24, fontWeight: FontWeight.w800, color: soft)),
                         ),
                 ),
                 const SizedBox(height: 8),
@@ -597,7 +449,7 @@ class HomeMatchCard extends StatelessWidget {
                     Text(tableNumber != null ? "Ahora" : when.replaceAll("\n", " · "), style: _t(12.5, w: FontWeight.w700)),
                   ],
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 20),
                 // Pie de la tarjeta (como la web): dos acciones de texto con un
                 // divisor, en vez de dos bloques que competían con el cartel.
                 Container(
@@ -648,6 +500,81 @@ class HomeMatchCard extends StatelessWidget {
     );
   }
 }
+
+/// Un lugar del cartel del Inicio: cara (con su marco), nombre y club.
+class HomeVsSide extends StatelessWidget {
+  final String? userId;
+  final String? url;
+  final String? frameId;
+  final String name;
+  final String? club;
+  final String? heroTag;
+  final VoidCallback? onTap;
+  const HomeVsSide({super.key, required this.userId, this.url, this.frameId, required this.name, this.club, this.heroTag, this.onTap});
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(Panel.radius),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            maybeHero(heroTag, PlayerFace(userId: userId, url: url, frameId: frameId, name: name)),
+            const SizedBox(height: 4),
+            Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: _t(14, w: FontWeight.w600),
+            ),
+            if ((club ?? "").trim().isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(
+                club!.trim(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: _t(11, c: textOnLights),
+              ),
+            ],
+          ],
+        ),
+      );
+}
+
+/// Sin partidos programados: tú solo al centro de la arena, y el estado dicho
+/// directo (como la web).
+class HomeEmptyHero extends StatelessWidget {
+  final Widget me;
+  const HomeEmptyHero({super.key, required this.me});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+        child: Column(
+          children: [
+            SizedBox(width: 320, child: me),
+            const SizedBox(height: 32),
+            Text(
+              "Sin partidos programados",
+              textAlign: TextAlign.center,
+              style: TextStyle(fontFamily: AppTypography.display, fontSize: 18, height: 1.25, fontWeight: FontWeight.w700, color: AppColors.scorifyText),
+            ),
+            const SizedBox(height: 6),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 304),
+              child: Text(
+                "Aquí verás tu próximo partido con su mesa y horario.",
+                textAlign: TextAlign.center,
+                style: _t(13, c: textOnLights, h: 1.4),
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
 
 /// Rendimiento: anillo de efectividad, partidos/victorias/derrotas y una
 /// curva con tu diferencia de sets acumulada partido a partido (sube con

@@ -1,7 +1,7 @@
 import "package:myttmi/core/ui/effects.dart";
 import "package:myttmi/features/home/widget/ef_nav_bar.dart";
 import "package:myttmi/core/ui/panel_style.dart";
-import "package:myttmi/core/ui/page_skeleton.dart";
+import "package:myttmi/core/ui/app_loading.dart";
 import "package:myttmi/core/ui/stagger_in.dart";
 import "package:myttmi/core/ui/app_button.dart";
 import "package:flutter/material.dart";
@@ -224,7 +224,7 @@ class _TournamentsScreenState extends State<TournamentsScreen>
 
   @override
   Widget build(BuildContext context) {
-    if (!_loadedOnce) return const PageSkeleton();
+    if (!_loadedOnce) return const AppLoading();
     final visible = _visible;
     // El título va dentro de la lista: sube con el contenido al hacer scroll.
     // Encabezado y filtros con margen; los campeonatos son filas de lista de

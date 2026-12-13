@@ -1,3 +1,4 @@
+import "package:myttmi/core/ui/page_lights.dart";
 import "package:myttmi/core/app_update.dart";
 import "package:flutter/foundation.dart";
 import "package:myttmi/features/auth/api/auth_api.dart";
@@ -5,6 +6,7 @@ import "package:myttmi/core/monitoring.dart";
 import "dart:async";
 
 import "package:flutter/material.dart";
+import "package:myttmi/core/ui/page_skeleton.dart";
 import "package:myttmi/core/ui/prism_background.dart";
 import "package:myttmi/routes/cyber_page_route.dart";
 import "package:myttmi/core/constants/app_colors.dart";
@@ -60,9 +62,6 @@ class _SplashGateState extends State<SplashGate> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) PrismBackground.precache(context);
-    });
     ShellPreload.reset();
     ShellPreload.progress.addListener(_onProgress);
     if (widget.afterLogin) {
@@ -179,6 +178,10 @@ class _SplashGateState extends State<SplashGate> {
       setState(() => _shell = true);
     }
     await ShellPreload.ready.timeout(_maxWait, onTimeout: () {});
+    // Un cuadro para que el Inicio dibuje sus datos, y sus fotos.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    await waitForImages(context);
     _step(1, "Listo");
     await _waitMinShown();
     await Future.delayed(const Duration(milliseconds: 100)); // que se vea el 100 %
@@ -196,6 +199,8 @@ class _SplashGateState extends State<SplashGate> {
     final overlay = Material(
       color: AppColors.scorifyBg,
       child: PrismBackground(
+        // Las mismas luces del Inicio, que es lo que viene.
+        lights: PageLights.arena,
         child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 300),
         child: _intro ? _logoIntro() : _loading(mq),
@@ -262,13 +267,13 @@ class _SplashGateState extends State<SplashGate> {
             duration: const Duration(milliseconds: 900),
             curve: Curves.easeOutCubic,
             builder: (_, v, __) => Container(
-              width: 140,
-              height: 3,
+              width: 96,
+              height: 2,
               decoration: BoxDecoration(color: AppColors.scorifySurface2, borderRadius: BorderRadius.circular(99)),
               alignment: Alignment.centerLeft,
               child: FractionallySizedBox(
                 widthFactor: v.clamp(0.0, 1.0),
-                child: Container(decoration: BoxDecoration(color: AppColors.scorifyMint, borderRadius: BorderRadius.circular(99))),
+                child: Container(decoration: BoxDecoration(gradient: AppColors.primaryButton, borderRadius: BorderRadius.circular(99))),
               ),
             ),
           ),

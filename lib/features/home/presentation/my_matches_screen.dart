@@ -1,3 +1,4 @@
+import "package:myttmi/core/ui/page_lights.dart";
 import "package:myttmi/features/shell/app_shell.dart";
 import "package:myttmi/core/ui/panel_style.dart";
 import "package:flutter/material.dart";
@@ -54,6 +55,7 @@ class _MyMatchesScreenState extends State<MyMatchesScreen> {
     return Scaffold(
       backgroundColor: AppColors.scorifyBg,
       body: PrismBackground(
+        lights: PageLights.arena,
         child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),

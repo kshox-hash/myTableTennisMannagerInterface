@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui show Image;
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
@@ -12,8 +11,8 @@ import 'package:flutter/material.dart';
 /// Un marco: su PNG (y, si viene en dos partes, la capa que va DELANTE de la
 /// foto, ej. el cóndor), el hueco donde va la foto (fracciones del ancho), un
 /// zoom si el PNG trae mucho margen vacío, cuánto agrandar y subir la cara
-/// dentro del hueco si algo del marco tapa la parte de abajo, el color del
-/// resplandor y sus destellos (x, y, retraso s, tamaño relativo, duración s).
+/// dentro del hueco si algo del marco tapa la parte de abajo, y
+/// sus destellos (x, y, retraso s, tamaño relativo, duración s).
 class AvatarFrame {
   const AvatarFrame({
     required this.name,
@@ -25,7 +24,6 @@ class AvatarFrame {
     this.zoom = 1,
     this.faceScale = 1,
     this.faceDy = 0,
-    required this.glow,
     required this.sparks,
     this.embers = const [],
     this.gleam,
@@ -40,7 +38,6 @@ class AvatarFrame {
   final String asset;
   final String? front;
   final double holeW, holeH, holeY, zoom, faceScale, faceDy;
-  final Color glow;
   final List<(double, double, double, double, double)> sparks;
   /// Luces que laten (bolitas, gemas): (x, y, tamaño relativo, retraso s, color).
   final List<(double, double, double, double, Color)> embers;
@@ -69,7 +66,6 @@ const _cordillera = AvatarFrame(
   // El cóndor va arriba, delante del aro: la cara queda un poco más abajo.
   faceScale: 1.08,
   faceDy: 0.04,
-  glow: Color(0xFF05B8DB),
   gleam: (0.50, 0.03, 0.30),
   snow: true,
   sparks: [
@@ -95,7 +91,6 @@ const _granAmistoso = AvatarFrame(
   holeH: 0.66,
   holeY: 0.5,
   zoom: 1.15,
-  glow: Color(0xFFF2C14E),
   gleam: (0.50, 0.08, 0.26),
   gleamHalo: Color(0xFFF2C14E),
   sparkHalo: Color(0xFFF2C14E),
@@ -132,7 +127,6 @@ const _myttmPaletas = AvatarFrame(
   holeW: 0.63,
   holeH: 0.63,
   holeY: 0.503,
-  glow: Color(0xFF2FD3F0),
   gleam: (0.50, 0.852, 0.24),
   gem: true,
   embers: [
@@ -165,8 +159,7 @@ AvatarFrame? avatarFrameOf(String? frameId) => frameId == null ? null : _frames[
 const _loop = Duration(seconds: 12);
 
 /// Avatar dentro del marco, animado como carta de juego (loop de 3 s):
-/// resplandor celeste suave que respira, brillo metálico que cruza solo sobre
-/// el marco y destellos sueltos. [size] es el ancho del marco; [avatar] arma
+/// brillo metálico que cruza solo sobre el marco y destellos sueltos. [size] es el ancho del marco; [avatar] arma
 /// la foto al tamaño pedido: va sobre el aro y bajo la capa de adelante.
 class FramedAvatar extends StatefulWidget {
   const FramedAvatar({super.key, required this.frame, required this.avatar, this.size = 100});
@@ -263,8 +256,6 @@ class _FramedAvatarState extends State<FramedAvatar> with SingleTickerProviderSt
             builder: (context, photo) {
               final secs = _c.value * 12;
               final t = (secs % 3) / 3; // 0..1 cada 3 s
-              // Resplandor suave: sube y baja una vez por loop (solo el aro).
-              final glow = 0.2 + 0.3 * (0.5 - 0.5 * math.cos(t * 2 * math.pi));
               // Brillo: cruza entre el 15 % y el 45 % del loop.
               final sweep = ((t - 0.15) / 0.30).clamp(0.0, 1.0);
               final center = -0.3 + 1.6 * Curves.easeInOut.transform(sweep);
@@ -273,18 +264,6 @@ class _FramedAvatarState extends State<FramedAvatar> with SingleTickerProviderSt
               return Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  IgnorePointer(
-                    child: Opacity(
-                      opacity: glow,
-                      child: ImageFiltered(
-                        imageFilter: ImageFilter.compose(
-                          outer: ImageFilter.blur(sigmaX: size * 0.02, sigmaY: size * 0.02),
-                          inner: ColorFilter.mode(f.glow, BlendMode.srcIn),
-                        ),
-                        child: back,
-                      ),
-                    ),
-                  ),
                   back,
                   if (shine && _imgs[0] != null) CustomPaint(size: Size(size, size), painter: _ShinePainter(_imgs[0]!, center, f.shineTint)),
                   photo!,
@@ -453,13 +432,23 @@ class _ShinePainter extends CustomPainter {
   void paint(Canvas canvas, Size s) {
     final rect = Offset.zero & s;
     canvas.saveLayer(rect, Paint()..blendMode = BlendMode.plus);
-    canvas.drawRect(
+    // Primero la silueta del marco y después la luz SOLO donde hay silueta
+    // (srcIn). Al revés (luz en todo el cuadrado y recortarla) quedaba un resto
+    // de luz en los bordes: se iluminaba el cuadrado que rodea al marco.
+    canvas.drawImageRect(
+      image,
+      Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
       rect,
+      Paint()..filterQuality = FilterQuality.medium,
+    );
+    canvas.drawRect(
+      rect.inflate(2),
       Paint()
+        ..blendMode = BlendMode.srcIn
         ..shader = LinearGradient(
           begin: const Alignment(-1, -1),
           end: const Alignment(1, 1),
-          colors: [const Color(0x00FFFFFF), tint.withValues(alpha: 0.25), const Color(0xB3FFFFFF), tint.withValues(alpha: 0.25), const Color(0x00FFFFFF)],
+          colors: [tint.withValues(alpha: 0), tint.withValues(alpha: 0.4), const Color(0xD9FFFFFF), tint.withValues(alpha: 0.4), tint.withValues(alpha: 0)],
           stops: [
             (center - 0.16).clamp(0.0, 1.0),
             (center - 0.05).clamp(0.0, 1.0),
@@ -468,15 +457,6 @@ class _ShinePainter extends CustomPainter {
             (center + 0.16).clamp(0.0, 1.0),
           ],
         ).createShader(rect),
-    );
-    // Deja la franja solo donde el marco es opaco.
-    canvas.drawImageRect(
-      image,
-      Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
-      rect,
-      Paint()
-        ..blendMode = BlendMode.dstIn
-        ..filterQuality = FilterQuality.medium,
     );
     canvas.restore();
   }

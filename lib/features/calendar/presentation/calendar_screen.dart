@@ -1,7 +1,7 @@
 import "package:myttmi/core/ui/panel_style.dart";
 import "package:myttmi/features/home/widget/ef_nav_bar.dart";
 import "package:myttmi/core/ui/motion.dart";
-import "package:myttmi/core/ui/page_skeleton.dart";
+import "package:myttmi/core/ui/app_loading.dart";
 import "package:myttmi/core/ui/stagger_in.dart";
 import "package:flutter/material.dart";
 import "package:myttmi/core/ui/app_toast.dart";
@@ -176,7 +176,7 @@ class _CalendarScreenState extends State<CalendarScreen> with TabAutoRefreshMixi
 
   @override
   Widget build(BuildContext context) {
-    if (!_loadedOnce) return const PageSkeleton();
+    if (!_loadedOnce) return const AppLoading();
     final dayItems = _itemsByDay[_dayKey(_selectedDay)] ?? const <CalendarEvent>[];
 
     // Deslizar hacia abajo recarga el mes y los próximos campeonatos.

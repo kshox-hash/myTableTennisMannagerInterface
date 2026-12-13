@@ -120,6 +120,7 @@ class AppRoutes {
             builder: (_) => PlayerProfileScreen(
               userId: args["userId"] as String,
               playerName: args["playerName"] as String?,
+              h2h: args["h2h"] as String?,
             ),
           );
         }

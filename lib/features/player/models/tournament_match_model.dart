@@ -125,9 +125,13 @@ class MatchDetail {
   final String? player1Id;
   final String player1Name;
   final String? player1Club;
+  final String? player1AvatarUrl;
+  final String? player1AvatarFrame;
   final String? player2Id;
   final String player2Name;
   final String? player2Club;
+  final String? player2AvatarUrl;
+  final String? player2AvatarFrame;
   final String? winnerId;
   /// Motivo de un W.O. (no_show | injury | retired | disqualified) — ver walkoverText.
   final String? resultReason;
@@ -163,9 +167,13 @@ class MatchDetail {
     this.player1Id,
     required this.player1Name,
     this.player1Club,
+    this.player1AvatarUrl,
+    this.player1AvatarFrame,
     this.player2Id,
     required this.player2Name,
     this.player2Club,
+    this.player2AvatarUrl,
+    this.player2AvatarFrame,
     this.winnerId,
     this.resultReason,
     required this.setsPlayer1,
@@ -205,9 +213,13 @@ class MatchDetail {
       player1Id: json["player1_id"] as String?,
       player1Name: (json["player1_name"] ?? "Por definir").toString(),
       player1Club: json["player1_club"] as String?,
+      player1AvatarUrl: json["player1_avatar_url"] as String?,
+      player1AvatarFrame: json["player1_avatar_frame"] as String?,
       player2Id: json["player2_id"] as String?,
       player2Name: (json["player2_name"] ?? "Por definir").toString(),
       player2Club: json["player2_club"] as String?,
+      player2AvatarUrl: json["player2_avatar_url"] as String?,
+      player2AvatarFrame: json["player2_avatar_frame"] as String?,
       winnerId: json["winner_id"] as String?,
       resultReason: json["result_reason"] as String?,
       setsPlayer1: intOrDefault(json["sets_player1"]),

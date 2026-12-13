@@ -120,6 +120,19 @@ class ProfileApi {
     return PublicPlayerProfile.fromJson(decoded["data"] as Map<String, dynamic>);
   }
 
+  /// Edad del jugador (solo los años; la fecha no se publica), o null si no
+  /// la puso o no se pudo leer.
+  Future<int?> getPublicAge(String userId) async {
+    try {
+      final res = await apiHttp.get(Uri.parse("$baseUrl${Endpoints.publicPlayerCard(userId)}"), headers: await _authHeaders());
+      if (res.statusCode != 200) return null;
+      final data = (jsonDecode(res.body) as Map<String, dynamic>)["data"] as Map<String, dynamic>?;
+      return (data?["age"] as num?)?.toInt();
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Jugador por su correo exacto (buscador del menú, como la web).
   Future<String> lookupByEmail(String email) async {
     final uri = Uri.parse("$baseUrl${Endpoints.lookupPlayerByEmail}").replace(queryParameters: {"email": email});

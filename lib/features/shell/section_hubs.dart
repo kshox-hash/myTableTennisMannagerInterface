@@ -1,5 +1,6 @@
 import "package:myttmi/core/ui/flat_tabs.dart";
 import "package:flutter/material.dart";
+import "package:myttmi/core/ui/page_skeleton.dart";
 import "package:myttmi/core/ui/top_header.dart";
 import "package:myttmi/features/calendar/presentation/calendar_screen.dart";
 import "package:myttmi/features/stats/presentation/stats_screen.dart";
@@ -25,6 +26,9 @@ class SectionHub extends StatefulWidget {
 
 class _SectionHubState extends State<SectionHub> {
   final Set<int> _built = {};
+  // La primera ya entra con la pantalla completa (ver _TabsHost); las demás
+  // pestañas esperan lo suyo al abrirlas.
+  late final int _first = widget.selected.value;
 
   @override
   Widget build(BuildContext context) {
@@ -51,7 +55,12 @@ class _SectionHubState extends State<SectionHub> {
                 index: sel,
                 children: [
                   for (var i = 0; i < widget.tabs.length; i++)
-                    _built.contains(i) ? widget.tabs[i].$2 : const SizedBox.shrink(),
+                    if (!_built.contains(i))
+                      const SizedBox.shrink()
+                    else if (i == _first)
+                      widget.tabs[i].$2
+                    else
+                      LoadingCurtain(child: CurtainReveal(back: false, child: widget.tabs[i].$2)),
                 ],
               ),
             ),

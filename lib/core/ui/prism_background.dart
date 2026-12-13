@@ -1,62 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:myttmi/core/constants/app_colors.dart';
+import 'package:myttmi/core/ui/page_lights.dart';
+import 'package:myttmi/core/ui/page_skeleton.dart';
 
-/// Fondo de la app: oscuro profundo con una luz azul suave arriba (sin
-/// cenizas: ensuciaban el diseño; quedan solo en el login).
-/// Los parámetros se mantienen para no tocar las 28 pantallas que lo usan;
-/// ya no cambian nada.
+/// Fondo de las pantallas: oscuro profundo con las luces de su sección (ver
+/// PageLights), igual que la web del jugador. Mientras la pantalla trae sus
+/// datos (LoadingCurtain) muestra el fondo con el logo y el contenido entra
+/// completo, de una vez.
 class PrismBackground extends StatelessWidget {
   final Widget child;
-  final bool image;
-  final String? asset;
-  final List<Color>? scrim;
-  final bool bright;
-  final bool gradientOnly;
+  final PageLights lights;
 
-  const PrismBackground({
-    super.key,
-    required this.child,
-    this.image = false,
-    this.asset,
-    this.scrim,
-    this.bright = false,
-    this.gradientOnly = false,
-  });
-
-  const PrismBackground.login({super.key, required this.child})
-      : image = false,
-        asset = null,
-        scrim = null,
-        bright = false,
-        gradientOnly = false;
+  const PrismBackground({super.key, required this.child, this.lights = PageLights.tenue});
 
   static Color get color => AppColors.scorifyBg;
 
-  /// Se conserva por compatibilidad (el Inicio lo pasa): ya no hay imagen.
-  static const homeAsset = 'home';
-
-  /// Antes precargaba las fotos de fondo; ya no hay nada que precargar.
-  static Future<void> precache(BuildContext context) => Future.value();
-
   @override
-  Widget build(BuildContext context) {
-    // Atmósfera del login, más tenue: oscuro profundo, luz azul de estadio
-    // arriba y cenizas blancas suaves flotando (los datos encima se leen igual).
-    return ColoredBox(
-      color: color,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              // Mismo fondo que la web: celeste suave que se funde en
-              // blanco (claro) o marino con verde y celeste en diagonal (oscuro).
-              gradient: AppColors.appBackground,
-            ),
-          ),
-          RepaintBoundary(child: child),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ColoredBox(
+        color: color,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            PageLightsBackground(lights),
+            RepaintBoundary(child: CurtainReveal(child: child)),
+          ],
+        ),
+      );
 }

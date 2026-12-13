@@ -1,3 +1,4 @@
+import "package:myttmi/core/ui/page_lights.dart";
 import "package:myttmi/core/ui/edge_to_edge.dart";
 import "package:myttmi/features/home/widget/ef_nav_bar.dart";
 import "package:myttmi/core/helpers/search_text.dart";
@@ -114,6 +115,7 @@ class _TournamentPlayersScreenState extends State<TournamentPlayersScreen> {
     return Scaffold(
       backgroundColor: AppColors.scorifyBg,
       body: PrismBackground(
+        lights: PageLights.torneo,
         // Sin margen abajo: la barra de navegación flota sobre la lista.
         child: SafeArea(
           bottom: false,

@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-/// Paleta MYTTM con modo oscuro (por defecto) y claro (el de la web:
-/// `:root[data-theme="light"]` en myttmi-web/src/index.css).
+/// Paleta MYTTM, en oscuro (la misma de la web del jugador).
 ///
 /// Los NOMBRES no cambian (scorifyBg, scorifyMint, etc. se usan en toda la
 /// app): cada color es un getter que devuelve el valor del modo activo. Por
@@ -15,26 +13,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 ///   ámbar (scorifyPending) = pendiente / esperando
 ///   rojo (scorifyNegative) = derrota / error
 class AppColors {
-  /// Modo claro activo. Cambiarlo con [setLight] (lo guarda y redibuja la app).
-  static final ValueNotifier<bool> light = ValueNotifier<bool>(false);
-  static bool get isLight => light.value;
-  static const _prefKey = "myttm:theme_light";
-
-  /// Lee el modo guardado (llamar antes de runApp).
-  static Future<void> loadTheme() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      light.value = prefs.getBool(_prefKey) ?? false;
-    } catch (_) {}
-  }
-
-  static Future<void> setLight(bool value) async {
-    light.value = value;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_prefKey, value);
-    } catch (_) {}
-  }
+  /// El área de jugador va solo en oscuro, igual que la web (desde 2026-12).
+  /// La paleta clara queda definida, pero sin forma de activarla.
+  static bool get isLight => false;
 
   static Color _p(int dark, int light) => Color(isLight ? light : dark);
 

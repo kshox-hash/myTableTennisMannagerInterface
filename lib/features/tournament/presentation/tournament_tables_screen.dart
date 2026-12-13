@@ -1,3 +1,4 @@
+import "package:myttmi/core/ui/page_lights.dart";
 import "package:myttmi/core/ui/panel_style.dart";
 import "package:myttmi/core/ui/category_filter.dart";
 import "package:myttmi/core/ui/section_card.dart";
@@ -61,6 +62,7 @@ class _TournamentTablesScreenState extends State<TournamentTablesScreen> {
     return Scaffold(
       backgroundColor: AppColors.scorifyBg,
       body: PrismBackground(
+        lights: PageLights.torneo,
         child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),

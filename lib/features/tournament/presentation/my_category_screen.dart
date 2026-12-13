@@ -1,3 +1,4 @@
+import "package:myttmi/core/ui/page_lights.dart";
 import "dart:async";
 import "package:myttmi/features/home/widget/ef_nav_bar.dart";
 import "package:myttmi/core/ui/edge_to_edge.dart";
@@ -203,6 +204,7 @@ class _MyCategoryScreenState extends State<MyCategoryScreen> {
     return Scaffold(
       backgroundColor: AppColors.scorifyBg,
       body: PrismBackground(
+        lights: PageLights.torneo,
         child: SafeArea(
           bottom: false,
           child: Padding(

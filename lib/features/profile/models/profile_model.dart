@@ -134,6 +134,12 @@ class PublicPlayerProfile {
   final String? avatarFrame;
   /// Su club tiene administrador (sello azul al lado del club).
   final bool clubVerified;
+  final String? country;
+  final String? region;
+  final String? dominantHand;
+  final String? forehandRubber;
+  final String? backhandRubber;
+  final DateTime? memberSince;
   final PlayerStats stats;
   final int tournamentsCount;
 
@@ -145,6 +151,12 @@ class PublicPlayerProfile {
     this.avatarUrl,
     this.avatarFrame,
     this.clubVerified = false,
+    this.country,
+    this.region,
+    this.dominantHand,
+    this.forehandRubber,
+    this.backhandRubber,
+    this.memberSince,
     required this.stats,
     this.tournamentsCount = 0,
   });
@@ -163,6 +175,12 @@ class PublicPlayerProfile {
       avatarUrl: json["avatar_url"] as String?,
       avatarFrame: json["avatar_frame"] as String?,
       clubVerified: json["club_verified"] == true,
+      country: json["country"] as String?,
+      region: json["region"] as String?,
+      dominantHand: json["dominant_hand"] as String?,
+      forehandRubber: json["forehand_rubber"] as String?,
+      backhandRubber: json["backhand_rubber"] as String?,
+      memberSince: DateTime.tryParse("${json["member_since"] ?? ""}"),
       stats: PlayerStats.fromJson(json["stats"] as Map<String, dynamic>?),
       tournamentsCount: int.tryParse("${json["tournaments_count"] ?? 0}") ?? 0,
     );

@@ -1,3 +1,4 @@
+import "package:myttmi/core/ui/page_lights.dart";
 import "package:myttmi/features/profile/presentation/player_search_dialog.dart";
 import "package:myttmi/features/player/presentation/account_link_dialog.dart";
 import "package:myttmi/features/shell/settings_screen.dart";
@@ -22,6 +23,7 @@ import 'package:myttmi/core/navigation/deep_links.dart';
 import 'package:myttmi/core/push/push_service.dart';
 import 'package:myttmi/features/notifications/notification_popups.dart';
 import 'package:myttmi/core/ui/app_toast.dart';
+import 'package:myttmi/core/ui/page_skeleton.dart';
 import 'package:myttmi/core/ui/prism_background.dart';
 import 'package:myttmi/features/home/presentation/home_screen.dart';
 import 'package:myttmi/features/ranking/presentation/ranking_screen.dart';
@@ -96,7 +98,6 @@ class _AppShellState extends State<AppShell>
   // suelta nunca; creadas en build() se acumulaban en cada cambio de pestaña
   // o pantalla y la app se iba poniendo más lenta con el uso.
   late final Animation<double> _contentOpacity = CyberTransition.contentOpacity(_pulse);
-  late final Animation<double> _glow = CyberTransition.glow(_pulse);
 
   // Pestaña a la que vuelve la flecha ← cuando se llegó con un enlace
   // ("Ver estadísticas" en el Inicio). Tocando la barra de abajo no hay.
@@ -106,13 +107,51 @@ class _AppShellState extends State<AppShell>
   /// perfil, partido…) va acá adentro, así la barra de abajo no desaparece.
   final _tabNav = GlobalKey<NavigatorState>();
   bool _nestedCanPop = false;
-  late final _nestedObserver = _NestedObserver(() {
+  late final _nestedObserver = _NestedObserver(onDepth: _onDepth, onChange: () {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final can = _tabNav.currentState?.canPop() ?? false;
       if (can != _nestedCanPop) setState(() => _nestedCanPop = can);
     });
   });
+
+  // La barra de arriba es transparente al inicio de una pantalla y toma color
+  // al bajar. Se recuerda por pantalla abierta (la primera es la pestaña): al
+  // volver a una que estaba más abajo, la barra sigue con color.
+  final _barSolid = ValueNotifier<bool>(false);
+  final List<bool> _scrolled = [false];
+  DateTime _depthAt = DateTime(2000);
+
+  void _onDepth(int change, {bool page = true}) {
+    _depthAt = DateTime.now();
+    if (change > 0) {
+      // Un menú o una hoja encima no cambia la barra de la pantalla de abajo.
+      _scrolled.add(page ? false : _scrolled.last);
+    } else if (_scrolled.length > 1) {
+      _scrolled.removeLast();
+    }
+    // Después del cuadro: el aviso llega mientras el navegador se arma.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncBar());
+  }
+
+  void _syncBar() {
+    if (!mounted) return;
+    // Campeonatos y Mi juego: su título y pestañas quedan fijos arriba (la
+    // lista pasa por debajo de ellos, no de la barra).
+    _barSolid.value = _scrolled.last && (_scrolled.length > 1 || _index == 0);
+  }
+
+  bool _onScroll(ScrollNotification n) {
+    // Recién abierta otra pantalla, la de atrás puede seguir deslizándose sola:
+    // ese movimiento no es de la que se está viendo.
+    final settling = DateTime.now().difference(_depthAt) < const Duration(milliseconds: 400);
+    if (!settling && n.depth == 0 && n.metrics.axis == Axis.vertical) {
+      _scrolled.last = n.metrics.pixels > 4;
+      _syncBar();
+    }
+    return EFBottomNav.onScroll(n);
+  }
+
   Future<void> _loadMe() async {
     try {
       CurrentUser.me.value = await ProfileApi().getMe();
@@ -249,6 +288,7 @@ class _AppShellState extends State<AppShell>
           _opened.add(index);
           _index = index;
         });
+        _syncBar();
       }
     });
   }
@@ -305,6 +345,7 @@ class _AppShellState extends State<AppShell>
     NotificationPopups.unread.removeListener(_onUnread);
     NotificationPopups.stop();
     _pulse.dispose();
+    _barSolid.dispose();
     super.dispose();
   }
 
@@ -339,7 +380,6 @@ class _AppShellState extends State<AppShell>
           DrawerItem("Mi juego", () => _switchTab(2), selected: _index == 2),
           DrawerItem("Mi perfil", _openProfile),
         ],
-        // El modo claro / oscuro quedó como ícono al lado de la campana.
         more: [
           DrawerItem("Buscar jugador",
               () => _tabNav.currentState?.push(CyberPageRoute(builder: (_) => const PlayerSearchScreen()))),
@@ -372,26 +412,19 @@ class _AppShellState extends State<AppShell>
           ),
         ),
       ),
-      body: PrismBackground(
-        // Inicio tiene su propio fondo; el resto de las pestañas, el general.
-        asset: null, // sin foto: fondo liso como la web
-        // El Inicio con el fondo "normal"; las demás pestañas, más oscuro.
-        bright: _index == 0,
-        // Campeonatos (a donde lleva "Tu próximo desafío"): sin foto, degradado cobalto.
-        gradientOnly: true,
-        // Barra de arriba fija: ☰ · logo MYTTM · campana.
-        child: Column(children: [
-          WebTopBar(
-            onMenu: () => _scaffoldKey.currentState?.openDrawer(),
-            onNotifications: () => Navigator.of(context, rootNavigator: true).push(SidePanelRoute(child: const NotificationsScreen())),
-            topInset: MediaQuery.of(context).padding.top,
-          ),
-          // Sin margen abajo: el contenido sigue por detrás de la barra
-          // flotante (cada lista deja el espacio al final, ver
-          // EFBottomNav.scrollBottom).
-          Expanded(child: SafeArea(
-          top: false,
-          bottom: false,
+      body: Builder(builder: (context) {
+        final mq = MediaQuery.of(context);
+        // La barra de arriba flota transparente: cada pantalla ocupa todo el
+        // alto (sus luces llegan al borde) y su SafeArea deja libre la barra.
+        final top = mq.padding.top + WebTopBar.height;
+        return Stack(fit: StackFit.expand, children: [
+          // Detrás de todo, para que los cambios de pantalla no pasen por negro.
+          const PageLightsBackground(PageLights.tenue),
+          MediaQuery(
+            data: mq.copyWith(
+              padding: mq.padding.copyWith(top: top),
+              viewPadding: mq.viewPadding.copyWith(top: mq.viewPadding.top + WebTopBar.height),
+            ),
           child: FadeTransition(
             opacity: _contentOpacity,
             // La pestaña que se va sube un poco al apagarse; la que entra
@@ -420,7 +453,7 @@ class _AppShellState extends State<AppShell>
                     // La barra de abajo se esconde al hacer scroll en cualquier
                     // pantalla (pestañas y las que se abren encima).
                     child: NotificationListener<ScrollNotification>(
-                      onNotification: EFBottomNav.onScroll,
+                      onNotification: _onScroll,
                       child: Navigator(
                       key: _tabNav,
                       observers: [_nestedObserver],
@@ -435,14 +468,27 @@ class _AppShellState extends State<AppShell>
                       },
                     )),
                   ),
-                  CyberTransition.glowOverlay(_glow),
                 ],
               ),
             ),
           ),
-        )),
-        ]),
-      ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            child: ValueListenableBuilder<bool>(
+              valueListenable: _barSolid,
+              builder: (context, solid, _) => WebTopBar(
+                solid: solid,
+                onMenu: () => _scaffoldKey.currentState?.openDrawer(),
+                onNotifications: () => Navigator.of(context, rootNavigator: true).push(SidePanelRoute(child: const NotificationsScreen())),
+                topInset: mq.padding.top,
+              ),
+            ),
+          ),
+        ]);
+      }),
     ),
     );
   }
@@ -500,13 +546,24 @@ class _TabsHost extends StatelessWidget {
   final Set<int> opened;
   const _TabsHost({required this.tabs, required this.opened});
 
+  /// Cada pestaña con las luces de su sección. El Inicio trae su propio fondo.
+  Widget _page(int i) => i == 0
+      ? tabs[0]
+      // La primera vez entra completa, con sus datos y fotos.
+      : LoadingCurtain(
+          child: PrismBackground(
+            lights: switch (i) { 2 => PageLights.juego, 3 => PageLights.campeonatos, _ => PageLights.copa },
+            child: SafeArea(bottom: false, child: tabs[i]),
+          ),
+        );
+
   @override
   Widget build(BuildContext context) {
     final index = AppShellScope.of(context)?.currentIndex ?? 0;
     return IndexedStack(
       index: index,
       children: [
-        for (var i = 0; i < tabs.length; i++) opened.contains(i) ? tabs[i] : const SizedBox.shrink(),
+        for (var i = 0; i < tabs.length; i++) opened.contains(i) ? _page(i) : const SizedBox.shrink(),
       ],
     );
   }
@@ -516,13 +573,27 @@ class _TabsHost extends StatelessWidget {
 /// (para que "volver" sepa si cierra una pantalla o cambia de pestaña).
 class _NestedObserver extends NavigatorObserver {
   final VoidCallback onChange;
-  _NestedObserver(this.onChange);
+  /// Se abrió (+1) o se cerró (−1) algo encima; page = pantalla completa.
+  final void Function(int change, {bool page}) onDepth;
+  _NestedObserver({required this.onChange, required this.onDepth});
   @override
-  void didPush(Route route, Route? previousRoute) => onChange();
+  void didPush(Route route, Route? previousRoute) {
+    if (previousRoute != null) onDepth(1, page: route is PageRoute);
+    onChange();
+  }
+
   @override
-  void didPop(Route route, Route? previousRoute) => onChange();
+  void didPop(Route route, Route? previousRoute) {
+    onDepth(-1);
+    onChange();
+  }
+
   @override
-  void didRemove(Route route, Route? previousRoute) => onChange();
+  void didRemove(Route route, Route? previousRoute) {
+    onDepth(-1);
+    onChange();
+  }
+
   @override
   void didReplace({Route? newRoute, Route? oldRoute}) => onChange();
 }

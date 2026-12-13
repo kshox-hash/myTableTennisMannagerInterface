@@ -1,4 +1,3 @@
-import "package:myttmi/core/ui/theme_toggle.dart";
 import "package:myttmi/features/auth/presentation/login_background.dart";
 import "package:myttmi/core/monitoring.dart";
 import "package:myttmi/features/shell/splash_gate.dart";
@@ -274,8 +273,6 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
           )),
-              // ☀/🌙 arriba a la derecha.
-              const Positioned(top: 8, right: 12, child: ThemeToggleButton(onPhoto: true)),
             ],
           ),
         ),
