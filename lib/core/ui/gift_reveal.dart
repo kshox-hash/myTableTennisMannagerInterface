@@ -1,6 +1,5 @@
 import "dart:async";
 import "dart:math" as math;
-import "dart:ui" show ImageFilter;
 
 import "package:flutter/material.dart";
 import "package:flutter/services.dart";
@@ -15,7 +14,6 @@ import "package:myttmi/core/ui/app_toast.dart";
 /// y el premio se anima aparte, calzado con el salto de la tapa.
 class GiftReveal extends StatefulWidget {
   final String title;
-  final String message;
   final Widget Function(double size) item;
   /// Se tocó la caja.
   final VoidCallback? onOpen;
@@ -27,7 +25,6 @@ class GiftReveal extends StatefulWidget {
   const GiftReveal({
     super.key,
     required this.title,
-    required this.message,
     required this.item,
     this.onOpen,
     required this.primaryLabel,
@@ -37,12 +34,12 @@ class GiftReveal extends StatefulWidget {
   });
 
   static const _closed = AssetImage("assets/images/gift-closed.webp");
+  static const _end = AssetImage("assets/images/gift-end.webp");
   static const _movie = AssetImage("assets/images/gift-open.webp");
 
   static Future<void> show(
     BuildContext context, {
     required String title,
-    required String message,
     required Widget Function(double size) item,
     VoidCallback? onOpen,
     required String primaryLabel,
@@ -53,7 +50,7 @@ class GiftReveal extends StatefulWidget {
     // La animación va una sola vez: se olvida la anterior para que parta de cero.
     await _movie.evict();
     if (!context.mounted) return;
-    await precacheImage(_closed, context);
+    await Future.wait([precacheImage(_closed, context), precacheImage(_end, context)]);
     if (!context.mounted) return;
     await showGeneralDialog<void>(
       context: context,
@@ -61,7 +58,6 @@ class GiftReveal extends StatefulWidget {
       transitionDuration: const Duration(milliseconds: 260),
       pageBuilder: (_, __, ___) => GiftReveal(
         title: title,
-        message: message,
         item: item,
         onOpen: onOpen,
         primaryLabel: primaryLabel,
@@ -81,7 +77,6 @@ class _GiftRevealState extends State<GiftReveal> with TickerProviderStateMixin {
   late final _idle = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600))..repeat();
   // Desde el primer cuadro de la caja abriéndose; el texto entra al final.
   late final _open = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800));
-  late final _loop = AnimationController(vsync: this, duration: const Duration(seconds: 26));
   // Cuadro de la caja que se está viendo: en un celular lento el premio espera a
   // la tapa en vez de adelantarse.
   final _frame = ValueNotifier<int>(0);
@@ -123,7 +118,6 @@ class _GiftRevealState extends State<GiftReveal> with TickerProviderStateMixin {
     if (_open.isAnimating || _open.value > 0) return;
     _idle.stop();
     _open.forward();
-    _loop.repeat();
   }
 
   @override
@@ -131,7 +125,6 @@ class _GiftRevealState extends State<GiftReveal> with TickerProviderStateMixin {
     _stalled?.cancel();
     _idle.dispose();
     _open.dispose();
-    _loop.dispose();
     _frame.dispose();
     super.dispose();
   }
@@ -177,13 +170,11 @@ class _GiftRevealState extends State<GiftReveal> with TickerProviderStateMixin {
       },
       child: Material(
         type: MaterialType.transparency,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-          child: DecoratedBox(
-            decoration: const BoxDecoration(
-              gradient: RadialGradient(center: Alignment(0, -.16), radius: 1, colors: [Color(0xE60A3D52), Color(0xF503090D)], stops: [0, .75]),
-            ),
-            child: Center(
+        child: ColoredBox(
+          color: const Color(0xFF03080C),
+          child: Stack(fit: StackFit.expand, children: [
+            _lights(),
+            Center(
               child: SingleChildScrollView(
                 clipBehavior: Clip.none,
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -197,7 +188,7 @@ class _GiftRevealState extends State<GiftReveal> with TickerProviderStateMixin {
                   const SizedBox(height: 8),
                   // Mismo alto siempre: la caja no se corre al abrirse.
                   SizedBox(
-                    height: 250,
+                    height: 210,
                     width: math.min(size.width - 48, 384),
                     child: AnimatedBuilder(
                       animation: Listenable.merge([_open, _frame]),
@@ -215,8 +206,6 @@ class _GiftRevealState extends State<GiftReveal> with TickerProviderStateMixin {
                       },
                       child: Column(children: [
                         _title(widget.title, 20),
-                        const SizedBox(height: 8),
-                        Text(widget.message, textAlign: TextAlign.center, style: muted),
                         const SizedBox(height: 18),
                         AppButton(label: widget.primaryLabel, loading: _busy == 1, onPressed: _busy == 0 ? () => _finish(1) : null),
                         const SizedBox(height: 8),
@@ -227,11 +216,18 @@ class _GiftRevealState extends State<GiftReveal> with TickerProviderStateMixin {
                 ]),
               ),
             ),
-          ),
+          ]),
         ),
       ),
     );
   }
+
+  /// Luces del fondo: tenues con la caja cerrada, se encienden al abrirla.
+  Widget _lights() => AnimatedBuilder(
+        animation: _open,
+        child: const RepaintBoundary(child: CustomPaint(painter: _LightsPainter())),
+        builder: (_, child) => Opacity(opacity: .45 + .55 * Curves.easeOut.transform(((_open.value * 1800 - 200) / 900).clamp(0.0, 1.0)), child: child),
+      );
 
   Widget _title(String text, double size) => Text(
         text,
@@ -249,19 +245,20 @@ class _GiftRevealState extends State<GiftReveal> with TickerProviderStateMixin {
     final rise = _part(380, 1380, const Cubic(.22, 1.25, .36, 1));
     final bright = 1 - _part(380, 1200, Curves.easeInOut);
     final flash = _part(270, 890);
-    final rays = _part(600, 1500);
     return Stack(clipBehavior: Clip.none, fit: StackFit.expand, children: [
-      if (rays > 0)
-        Positioned(
-          left: -s * .25,
-          top: -s * .40,
-          width: s * 1.5,
-          height: s * 1.5,
-          child: Opacity(
-            opacity: rays,
-            child: Transform.scale(scale: .4 + .6 * rays, child: RotationTransition(turns: _loop, child: const CustomPaint(painter: _RaysPainter()))),
+      // Sombra de la caja en el piso.
+      Positioned(
+        left: s * (.04 + .07 * settle),
+        top: s * (.785 - .02 * settle),
+        width: s * (.92 - .14 * settle),
+        height: s * .15,
+        child: const DecoratedBox(
+          decoration: ShapeDecoration(
+            shape: OvalBorder(),
+            gradient: _shadow,
           ),
         ),
+      ),
       // La caja cerrada sigue debajo hasta el primer cuadro de la animación.
       if (_open.value == 0)
         GestureDetector(
@@ -283,6 +280,8 @@ class _GiftRevealState extends State<GiftReveal> with TickerProviderStateMixin {
             image: GiftReveal._movie,
             gaplessPlayback: true,
             frameBuilder: (_, child, frame, __) {
+              // Al terminar queda el último cuadro en alta.
+              if (_frame.value >= _lastFrame) return const Image(image: GiftReveal._end, gaplessPlayback: true);
               if (frame != null) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _started(frame) : null);
               return child;
             },
@@ -341,34 +340,64 @@ class _GiftRevealState extends State<GiftReveal> with TickerProviderStateMixin {
   }
 }
 
-/// Rayos suaves que giran lento detrás del premio.
-class _RaysPainter extends CustomPainter {
-  const _RaysPainter();
+/// Sombra ovalada: un degradado redondo aplastado al alto del piso.
+const _shadow = RadialGradient(
+  colors: [Color(0xD901080E), Color(0x8001080E), Color(0x0001080E)],
+  stops: [0, .55, 1],
+  radius: .5,
+  transform: _Squash(),
+);
+
+class _Squash extends GradientTransform {
+  const _Squash();
+
+  @override
+  Matrix4 transform(Rect bounds, {TextDirection? textDirection}) {
+    final c = bounds.center;
+    // RadialGradient mide contra el lado corto: se estira al ancho.
+    return Matrix4.identity()
+      ..translateByDouble(c.dx, c.dy, 0, 1)
+      ..scaleByDouble(bounds.width / bounds.height, 1, 1, 1)
+      ..translateByDouble(-c.dx, -c.dy, 0, 1);
+  }
+}
+
+/// Degradado con las luces del área del jugador (igual que .gift-lights en la
+/// web): centro y radios en proporción a la pantalla.
+class _LightsPainter extends CustomPainter {
+  const _LightsPainter();
+
+  static const _spots = [
+    (.12, .66, .52, .34, Color(0x3306B6D4)),
+    (.88, .62, .52, .34, Color(0x3822BE78)),
+    (.92, .22, .60, .42, Color(0x4D1C46E6)),
+    (.08, .18, .60, .42, Color(0x5C1C46E6)),
+    (.50, .36, .46, .30, Color(0x5706B6D4)),
+  ];
 
   @override
   void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
-    final r = size.width / 2;
-    for (var i = 0; i < 16; i++) {
-      final color = i.isEven ? const Color(0xFF50D2F0) : const Color(0xFFA6D32D);
-      final a = i * math.pi / 8;
-      final half = i.isEven ? .085 : .055;
-      final path = Path()
-        ..moveTo(c.dx, c.dy)
-        ..lineTo(c.dx + r * math.cos(a - half), c.dy + r * math.sin(a - half))
-        ..lineTo(c.dx + r * math.cos(a + half), c.dy + r * math.sin(a + half))
-        ..close();
-      canvas.drawPath(
-        path,
-        Paint()
-          ..shader = RadialGradient(
-            colors: [color.withValues(alpha: 0), color.withValues(alpha: .2), color.withValues(alpha: 0)],
-            stops: const [.2, .36, .94],
-          ).createShader(Rect.fromCircle(center: c, radius: r)),
-      );
+    final all = Offset.zero & size;
+    canvas.drawRect(
+      all,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF050D18), Color(0xFF04131A), Color(0xFF03080C)],
+          stops: [0, .45, .85],
+        ).createShader(all),
+    );
+    for (final (x, y, rx, ry, color) in _spots) {
+      canvas.save();
+      canvas.translate(x * size.width, y * size.height);
+      canvas.scale(rx * size.width, ry * size.height);
+      final unit = Rect.fromCircle(center: Offset.zero, radius: 1);
+      canvas.drawRect(unit, Paint()..shader = RadialGradient(colors: [color, color.withValues(alpha: 0)]).createShader(unit));
+      canvas.restore();
     }
   }
 
   @override
-  bool shouldRepaint(_RaysPainter old) => false;
+  bool shouldRepaint(_LightsPainter old) => false;
 }

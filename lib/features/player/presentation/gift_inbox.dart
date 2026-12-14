@@ -33,10 +33,9 @@ Future<void> showFrameGift(BuildContext context, AvatarFrame frame, String frame
   await GiftReveal.show(
     context,
     title: "¡Te ganaste el marco ${frame.name}!",
-    message: "Lo guardamos en Mi perfil → Mis marcos. Póntelo cuando quieras.",
     item: (size) => FramedAvatar(frame: frame, size: size, avatar: (s) => UserAvatar(userId: me, size: s)),
     onOpen: () => save().catchError((_) {}),
-    primaryLabel: "Ponérmelo ahora",
+    primaryLabel: "Poner en avatar",
     onPrimary: () async {
       await save();
       await ProfileApi().setAvatarFrame(frameId);
