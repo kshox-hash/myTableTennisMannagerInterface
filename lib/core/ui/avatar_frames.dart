@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui show Image;
 
 import 'package:flutter/material.dart';
+import 'package:myttmi/core/ui/club_frames.dart';
 
 // Marcos de avatar de regalo. Igual que en la web: se muestran en el cartel
 // del próximo partido y en el perfil; en listas el avatar sigue plano. Quién
@@ -33,7 +34,29 @@ class AvatarFrame {
     this.sparkHalo = const Color(0xFF05B8DB),
     this.shineTint = const Color(0xFFBFF4FF),
     this.snow = false,
-  });
+  }) : basic = false;
+
+  /// Básico (los de clubes): solo la imagen, quieto y sin ningún efecto.
+  const AvatarFrame.basic({required this.name, required this.asset})
+      : basic = true,
+        front = asset,
+        holeW = .84,
+        holeH = .84,
+        holeY = .5,
+        zoom = 1,
+        faceScale = 1,
+        faceDy = 0,
+        sparks = const [],
+        embers = const [],
+        gleam = null,
+        gleamHalo = const Color(0x00000000),
+        gem = false,
+        gemColors = const [],
+        sparkHalo = const Color(0x00000000),
+        shineTint = const Color(0x00000000),
+        snow = false;
+
+  final bool basic;
   final String name;
   final String asset;
   final String? front;
@@ -151,8 +174,12 @@ const _frames = <String, AvatarFrame>{
   'myttm_paletas': _myttmPaletas,
 };
 
+final _basic = {
+  for (final e in clubFrames.entries) e.key: AvatarFrame.basic(name: e.value, asset: "assets/images/frame_${e.key}.webp"),
+};
+
 /// El marco con ese id, o null si no hay marco o la app no lo conoce.
-AvatarFrame? avatarFrameOf(String? frameId) => frameId == null ? null : _frames[frameId];
+AvatarFrame? avatarFrameOf(String? frameId) => frameId == null ? null : _frames[frameId] ?? _basic[frameId];
 
 // 12 s: múltiplo de todas las duraciones (1,5 · 2 · 3 · 4 s), así ningún
 // destello salta al reiniciar. Resplandor y brillo repiten cada 3 s.
@@ -189,6 +216,18 @@ class _FramedAvatarState extends State<FramedAvatar> with SingleTickerProviderSt
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(FramedAvatar old) {
+    super.didUpdateWidget(old);
+    if (old.frame != widget.frame) _sync();
+  }
+
+  void _sync() {
+    // Los básicos no se mueven: sin animación ni capas que recortar.
+    if (widget.frame.basic) return _c.stop();
     final assets = [widget.frame.asset, widget.frame.front];
     for (var i = 0; i < 2; i++) {
       final a = assets[i];
@@ -243,6 +282,12 @@ class _FramedAvatarState extends State<FramedAvatar> with SingleTickerProviderSt
         ),
       ),
     );
+
+    if (f.basic) {
+      final px = (size * MediaQuery.devicePixelRatioOf(context)).round();
+      final ring = Image.asset(f.asset, width: size, height: size, filterQuality: FilterQuality.medium, cacheWidth: px, gaplessPlayback: true);
+      return SizedBox.square(dimension: size, child: Stack(children: [photo, IgnorePointer(child: ring)]));
+    }
 
     return SizedBox(
       width: size,

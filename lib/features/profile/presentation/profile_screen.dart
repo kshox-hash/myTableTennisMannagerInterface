@@ -989,6 +989,9 @@ class _MyFrames extends StatefulWidget {
 class _MyFramesState extends State<_MyFrames> {
   bool _busy = false;
 
+  /// Una sola palabra larga ("Independencia") se achica en vez de partirse.
+  Widget _oneWord(String label, Widget text) => label.contains(" ") ? text : FittedBox(fit: BoxFit.scaleDown, child: text);
+
   Future<void> _pick(String? frame) async {
     if (_busy || frame == widget.profile.avatarFrame) return;
     setState(() => _busy = true);
@@ -1033,7 +1036,7 @@ class _MyFramesState extends State<_MyFrames> {
                   SizedBox(
                     height: 26,
                     child: Center(
-                      child: Text(label,
+                      child: _oneWord(label, Text(label,
                           textAlign: TextAlign.center,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
@@ -1042,7 +1045,7 @@ class _MyFramesState extends State<_MyFrames> {
                               fontSize: 10.5,
                               height: 1.2,
                               fontWeight: FontWeight.w600,
-                              color: on ? AppColors.scorifyButterfly : AppColors.scorifyText)),
+                              color: on ? AppColors.scorifyButterfly : AppColors.scorifyText))),
                     ),
                   ),
                 ]),
@@ -1064,7 +1067,21 @@ class _MyFramesState extends State<_MyFrames> {
       );
     }
 
-    final tiles = <Widget>[
+    Widget tile(String id) => option(
+          id,
+          avatarFrameOf(id)!.name,
+          Transform.scale(
+            scale: avatarFrameOf(id)!.zoom,
+            // Decodificada al tamaño de la ficha: nítida y liviana aunque haya muchas.
+            child: Image.asset(avatarFrameOf(id)!.asset,
+                fit: BoxFit.contain, filterQuality: FilterQuality.medium, cacheWidth: (64 * MediaQuery.devicePixelRatioOf(context)).round()),
+          ),
+        );
+    // Premium (con efectos) y básicos de clubes, por separado.
+    final basic = ids.where((id) => avatarFrameOf(id)!.basic).toList()
+      ..sort((a, b) => avatarFrameOf(a)!.name.compareTo(avatarFrameOf(b)!.name));
+
+    final premium = <Widget>[
       option(
         null,
         "Sin marco",
@@ -1081,15 +1098,21 @@ class _MyFramesState extends State<_MyFrames> {
         ),
       ),
       for (final id in ids)
-        option(
-          id,
-          avatarFrameOf(id)!.name,
-          Transform.scale(
-            scale: avatarFrameOf(id)!.zoom,
-            child: Image.asset(avatarFrameOf(id)!.asset, fit: BoxFit.contain, filterQuality: FilterQuality.medium),
-          ),
-        ),
+        if (!avatarFrameOf(id)!.basic) tile(id),
     ];
+
+    Widget subtitle(String text) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Text(text, style: TextStyle(fontFamily: AppTypography.body, fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.scorifyText)),
+        );
+    Widget grid(List<Widget> tiles) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+          child: LayoutBuilder(builder: (context, c) {
+            const gap = 8.0;
+            final w = (c.maxWidth - gap * 3) / 4;
+            return Wrap(spacing: gap, runSpacing: gap, children: [for (final t in tiles) SizedBox(width: w, child: t)]);
+          }),
+        );
 
     return EdgeToEdge(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1100,18 +1123,9 @@ class _MyFramesState extends State<_MyFrames> {
           child: Text("Elige tu marco preferido.",
               style: TextStyle(fontFamily: AppTypography.body, fontSize: 12.5, color: AppColors.scorifyTextMuted)),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: LayoutBuilder(builder: (context, c) {
-            const gap = 8.0;
-            final w = (c.maxWidth - gap * 3) / 4;
-            return Wrap(
-              spacing: gap,
-              runSpacing: gap,
-              children: [for (final t in tiles) SizedBox(width: w, child: t)],
-            );
-          }),
-        ),
+        if (basic.isNotEmpty) subtitle("Premium"),
+        grid(premium),
+        if (basic.isNotEmpty) ...[subtitle("Básicos de clubes"), grid([for (final id in basic) tile(id)])],
       ]),
     );
   }
